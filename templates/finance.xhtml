@@ -1,0 +1,365 @@
+{% extends "base.xhtml" %}
+
+{% block title %}المصاريف والمداخيل — {{ app_name }}{% endblock %}
+{% block page_title %}المصاريف والمداخيل اليومية{% endblock %}
+{% block page_subtitle %}راقب تدفق أموالك اليومي والشهري، وأضف أو عدّل أو احذف أي عملية مالية بسهولة.{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-primary" data-open-modal="addTxModal" id="openAddTxBtn">+ عملية مالية</button>
+{% endblock %}
+
+{% block content %}
+  <section class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">إجمالي المداخيل</span>
+        <span class="stat-icon icon-emerald">+</span>
+      </div>
+      <div class="stat-value text-income">
+        {{ format_amount(total_income) }} <span class="unit">{{ current_user.currency }}</span>
+      </div>
+      <div class="stat-meta">مدخول اليوم: {{ format_amount(today_income) }} {{ current_user.currency }}</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">إجمالي المصاريف</span>
+        <span class="stat-icon icon-rose">-</span>
+      </div>
+      <div class="stat-value text-expense">
+        {{ format_amount(total_expense) }} <span class="unit">{{ current_user.currency }}</span>
+      </div>
+      <div class="stat-meta">حسب التصفية الحالية</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">الرصيد الصافي</span>
+        <span class="stat-icon icon-slate">=</span>
+      </div>
+      <div class="stat-value {% if net_balance < 0 %}text-danger{% else %}text-income{% endif %}">
+        {{ format_amount(net_balance) }} <span class="unit">{{ current_user.currency }}</span>
+      </div>
+      <div class="stat-meta">المداخيل ناقص المصاريف</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">مصروف اليوم</span>
+        <span class="stat-icon icon-copper">!</span>
+      </div>
+      <div class="stat-value text-expense">
+        {{ format_amount(today_expense) }} <span class="unit">{{ current_user.currency }}</span>
+      </div>
+      <div class="stat-meta">{{ today_iso }}</div>
+    </div>
+  </section>
+
+  <section class="finance-insights">
+    <div class="panel">
+      <div class="panel-header">
+        <h2>ملخص آخر 7 أيام</h2>
+        <div class="legend-inline">
+          <span class="legend-item"><span class="legend-swatch swatch-income"></span>مداخيل</span>
+          <span class="legend-item"><span class="legend-swatch swatch-expense"></span>مصاريف</span>
+        </div>
+      </div>
+      {% if chart_data.has_data %}
+        <div class="svg-chart-wrap">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ chart_data.width }} 175" class="finance-chart-svg" role="img" aria-label="رسم بياني للمداخيل والمصاريف لآخر 7 أيام">
+            <line x1="16" y1="145" x2="{{ chart_data.width - 16 }}" y2="145" stroke="#DDD8CE" stroke-width="1" />
+            {% for bar in chart_data.bars %}
+              {% if bar.inc_h > 0 %}
+                <rect x="{{ bar.inc_x }}" y="{{ bar.inc_y }}" width="20" height="{{ bar.inc_h }}" rx="4" fill="#0F766E">
+                  <title>{{ bar.date }} — مدخول: {{ format_amount(bar.income) }} {{ current_user.currency }}</title>
+                </rect>
+              {% endif %}
+              {% if bar.exp_h > 0 %}
+                <rect x="{{ bar.exp_x }}" y="{{ bar.exp_y }}" width="20" height="{{ bar.exp_h }}" rx="4" fill="#BE123C">
+                  <title>{{ bar.date }} — مصروف: {{ format_amount(bar.expense) }} {{ current_user.currency }}</title>
+                </rect>
+              {% endif %}
+              <text x="{{ bar.label_x }}" y="164" text-anchor="middle" font-size="11" fill="#64748B">{{ bar.label }}</text>
+            {% endfor %}
+          </svg>
+        </div>
+      {% else %}
+        <div class="empty-inline">لا توجد عمليات خلال آخر 7 أيام لعرضها في الرسم البياني.</div>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>توزيع المصاريف</h2>
+        <span class="muted">حسب التصنيف</span>
+      </div>
+      {% if category_breakdown %}
+        <div class="breakdown-list">
+          {% for row in category_breakdown %}
+            <div class="breakdown-item">
+              <div class="breakdown-head">
+                <strong>{{ row.category }}</strong>
+                <span class="num-cell">{{ format_amount(row.amount) }} {{ current_user.currency }} ({{ row.percent }}%)</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width: {{ row.percent }}%;"></div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-inline">لا توجد مصاريف ضمن التصفية الحالية.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="toolbar-card">
+    <form method="get" action="{{ url_for('finance_page') }}" class="filter-bar">
+      <div class="filter-field filter-grow">
+        <label for="txSearch" class="sr-only">بحث</label>
+        <input type="text" id="txSearch" name="q" class="form-control" value="{{ search }}" placeholder="ابحث في العنوان أو الوصف..." />
+      </div>
+
+      <div class="filter-field">
+        <label for="txTypeFilter" class="sr-only">النوع</label>
+        <select id="txTypeFilter" name="type" class="form-control">
+          <option value="">الكل (مداخيل ومصاريف)</option>
+          <option value="income"{% if selected_type == 'income' %} selected="selected"{% endif %}>مداخيل فقط</option>
+          <option value="expense"{% if selected_type == 'expense' %} selected="selected"{% endif %}>مصاريف فقط</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="txCatFilter" class="sr-only">التصنيف</label>
+        <select id="txCatFilter" name="category" class="form-control">
+          <option value="">كل التصنيفات</option>
+          {% for cat in all_categories %}
+            <option value="{{ cat }}"{% if selected_category == cat %} selected="selected"{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="txDateFilter" class="sr-only">تاريخ محدد</label>
+        <input type="date" id="txDateFilter" name="date" class="form-control" value="{{ date_filter }}" title="تصفية ليوم محدد" />
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        {% if search or selected_type or selected_category or date_filter or month_filter %}
+          <a href="{{ url_for('finance_page') }}" class="btn btn-ghost">مسح</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>سجل العمليات المالية ({{ transactions|length }})</h2>
+    </div>
+    {% if transactions %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>العنوان</th>
+              <th>النوع</th>
+              <th>التصنيف</th>
+              <th>التاريخ</th>
+              <th>المبلغ</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tx in transactions %}
+              <tr>
+                <td>
+                  <strong>{{ tx.title }}</strong>
+                  {% if tx.description %}
+                    <div class="table-sub">{{ tx.description }}</div>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if tx.tx_type == 'income' %}
+                    <span class="badge badge-income">مدخول</span>
+                  {% else %}
+                    <span class="badge badge-expense">مصروف</span>
+                  {% endif %}
+                </td>
+                <td><span class="badge badge-neutral">{{ tx.category }}</span></td>
+                <td class="num-cell">{{ tx.tx_date }}</td>
+                <td class="num-cell {% if tx.tx_type == 'income' %}text-income{% else %}text-expense{% endif %}">
+                  {% if tx.tx_type == 'income' %}+{% else %}-{% endif %}{{ format_amount(tx.amount) }} {{ current_user.currency }}
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="icon-action"
+                      title="تعديل"
+                      aria-label="تعديل"
+                      data-edit-tx="true"
+                      data-id="{{ tx.id }}"
+                      data-type="{{ tx.tx_type }}"
+                      data-title="{{ tx.title }}"
+                      data-amount="{{ tx.amount }}"
+                      data-category="{{ tx.category }}"
+                      data-date="{{ tx.tx_date }}"
+                      data-description="{{ tx.description }}"
+                      data-action="{{ url_for('finance_edit', tx_id=tx.id) }}"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-action is-danger-hover"
+                      title="حذف"
+                      aria-label="حذف"
+                      data-confirm-delete="true"
+                      data-label="العملية: {{ tx.title }}"
+                      data-action="{{ url_for('finance_delete', tx_id=tx.id) }}"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                        <path d="M10 11v6" />
+                        <path d="M14 11v6" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state empty-state-compact">
+        <h3>لا توجد عمليات مالية مطابقة</h3>
+        <p>أضف أول مصروف أو مدخول لمتابعة رصيدك اليومي.</p>
+        <button type="button" class="btn btn-primary" data-open-modal="addTxModal">+ إضافة عملية</button>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Add Transaction Modal -->
+  <div class="modal-backdrop" id="addTxModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addTxTitleHeading">
+      <div class="modal-header">
+        <h3 id="addTxTitleHeading">إضافة عملية مالية جديدة</h3>
+        <button type="button" class="modal-close" data-close-modal="addTxModal" aria-label="إغلاق">×</button>
+      </div>
+      <form method="post" action="{{ url_for('finance_add') }}" class="modal-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-body form-stack">
+          <div class="type-toggle-group">
+            <label class="type-option">
+              <input type="radio" name="tx_type" value="expense" checked="checked" />
+              <span class="type-pill pill-expense">مصروف (-)</span>
+            </label>
+            <label class="type-option">
+              <input type="radio" name="tx_type" value="income" />
+              <span class="type-pill pill-income">مدخول (+)</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="newTxTitle">العنوان</label>
+            <input type="text" id="newTxTitle" name="title" class="form-control" placeholder="مثال: فاتورة الكهرباء أو الراتب الشهري" required="required" />
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="newTxAmount">المبلغ ({{ current_user.currency }})</label>
+              <input type="number" step="0.01" min="0.01" id="newTxAmount" name="amount" class="form-control" placeholder="0.00" required="required" />
+            </div>
+            <div class="form-group">
+              <label for="newTxDate">التاريخ</label>
+              <input type="date" id="newTxDate" name="tx_date" class="form-control" value="{{ today_iso }}" required="required" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="newTxCategory">التصنيف</label>
+            <select id="newTxCategory" name="category" class="form-control">
+              {% for cat in all_categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="newTxDesc">ملاحظات إضافية (اختياري)</label>
+            <textarea id="newTxDesc" name="description" class="form-control" placeholder="تفاصيل إضافية حول العملية..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="addTxModal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ العملية</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div class="modal-backdrop" id="editTxModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editTxTitleHeading">
+      <div class="modal-header">
+        <h3 id="editTxTitleHeading">تعديل العملية المالية</h3>
+        <button type="button" class="modal-close" data-close-modal="editTxModal" aria-label="إغلاق">×</button>
+      </div>
+      <form method="post" action="" id="editTxForm" class="modal-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-body form-stack">
+          <div class="type-toggle-group">
+            <label class="type-option">
+              <input type="radio" id="editTxTypeExpense" name="tx_type" value="expense" />
+              <span class="type-pill pill-expense">مصروف (-)</span>
+            </label>
+            <label class="type-option">
+              <input type="radio" id="editTxTypeIncome" name="tx_type" value="income" />
+              <span class="type-pill pill-income">مدخول (+)</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="editTxTitle">العنوان</label>
+            <input type="text" id="editTxTitle" name="title" class="form-control" required="required" />
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="editTxAmount">المبلغ ({{ current_user.currency }})</label>
+              <input type="number" step="0.01" min="0.01" id="editTxAmount" name="amount" class="form-control" required="required" />
+            </div>
+            <div class="form-group">
+              <label for="editTxDate">التاريخ</label>
+              <input type="date" id="editTxDate" name="tx_date" class="form-control" required="required" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editTxCategory">التصنيف</label>
+            <select id="editTxCategory" name="category" class="form-control">
+              {% for cat in all_categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="editTxDesc">ملاحظات إضافية</label>
+            <textarea id="editTxDesc" name="description" class="form-control"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="editTxModal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

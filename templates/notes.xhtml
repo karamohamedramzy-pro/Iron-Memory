@@ -1,0 +1,204 @@
+{% extends "base.xhtml" %}
+
+{% block title %}تدوين الملاحظات — {{ app_name }}{% endblock %}
+{% block page_title %}تدوين الملاحظات{% endblock %}
+{% block page_subtitle %}اكتب أفكارك ومهامك وملاحظاتك اليومية مع إمكانية التعديل والحذف والتثبيت.{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-primary" data-open-modal="addNoteModal" id="openAddNoteBtn">+ ملاحظة جديدة</button>
+{% endblock %}
+
+{% block content %}
+  <section class="toolbar-card">
+    <form method="get" action="{{ url_for('notes_page') }}" class="filter-bar">
+      <div class="filter-field filter-grow">
+        <label for="noteSearch" class="sr-only">بحث في الملاحظات</label>
+        <input
+          type="text"
+          id="noteSearch"
+          name="q"
+          class="form-control"
+          value="{{ search }}"
+          placeholder="ابحث في عنوان أو محتوى الملاحظة..."
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="noteCategoryFilter" class="sr-only">التصنيف</label>
+        <select id="noteCategoryFilter" name="category" class="form-control">
+          <option value="">كل التصنيفات</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}"{% if selected_category == cat %} selected="selected"{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        {% if search or selected_category %}
+          <a href="{{ url_for('notes_page') }}" class="btn btn-ghost">إعادة ضبط</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  {% if notes %}
+    <section class="notes-grid">
+      {% for note in notes %}
+        <article class="note-card{% if note.is_pinned %} is-pinned{% endif %}">
+          <div class="note-card-top">
+            <span class="badge badge-neutral">{{ note.category }}</span>
+            <div class="note-card-actions">
+              <form method="post" action="{{ url_for('notes_pin', note_id=note.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button
+                  type="submit"
+                  class="icon-action{% if note.is_pinned %} is-pinned-btn{% endif %}"
+                  title="{% if note.is_pinned %}إلغاء التثبيت{% else %}تثبيت الملاحظة{% endif %}"
+                  aria-label="{% if note.is_pinned %}إلغاء التثبيت{% else %}تثبيت الملاحظة{% endif %}"
+                >
+                  ★
+                </button>
+              </form>
+              <button
+                type="button"
+                class="icon-action"
+                title="تعديل"
+                aria-label="تعديل"
+                data-edit-note="true"
+                data-id="{{ note.id }}"
+                data-title="{{ note.title }}"
+                data-content="{{ note.content }}"
+                data-category="{{ note.category }}"
+                data-pinned="{% if note.is_pinned %}1{% else %}0{% endif %}"
+                data-action="{{ url_for('notes_edit', note_id=note.id) }}"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="icon-action is-danger-hover"
+                title="حذف"
+                aria-label="حذف"
+                data-confirm-delete="true"
+                data-label="الملاحظة: {{ note.title }}"
+                data-action="{{ url_for('notes_delete', note_id=note.id) }}"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                  <path d="M10 11v6" />
+                  <path d="M14 11v6" />
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <h3 class="note-title">{{ note.title }}</h3>
+          <p class="note-content">{{ note.content }}</p>
+
+          <div class="note-footer">
+            <span class="muted">آخر تحديث: {{ (note.updated_at or note.created_at or '')[:16] }}</span>
+            {% if note.is_pinned %}
+              <span class="pin-label">مثبتة</span>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="empty-state">
+      <div class="empty-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+        </svg>
+      </div>
+      <h3>لا توجد ملاحظات مطابقة</h3>
+      <p>ابدأ بتدوين ملاحظتك الأولى أو غيّر كلمات البحث والتصفية.</p>
+      <button type="button" class="btn btn-primary" data-open-modal="addNoteModal">+ إضافة أول ملاحظة</button>
+    </section>
+  {% endif %}
+
+  <!-- Add Note Modal -->
+  <div class="modal-backdrop" id="addNoteModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addNoteTitle">
+      <div class="modal-header">
+        <h3 id="addNoteTitle">إضافة ملاحظة جديدة</h3>
+        <button type="button" class="modal-close" data-close-modal="addNoteModal" aria-label="إغلاق">×</button>
+      </div>
+      <form method="post" action="{{ url_for('notes_add') }}" class="modal-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-body form-stack">
+          <div class="form-group">
+            <label for="newNoteTitle">عنوان الملاحظة</label>
+            <input type="text" id="newNoteTitle" name="title" class="form-control" placeholder="عنوان واضح للملاحظة" required="required" />
+          </div>
+          <div class="form-group">
+            <label for="newNoteCategory">التصنيف</label>
+            <select id="newNoteCategory" name="category" class="form-control">
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="newNoteContent">المحتوى</label>
+            <textarea id="newNoteContent" name="content" class="form-control textarea-lg" placeholder="اكتب تفاصيل ملاحظتك هنا..." required="required"></textarea>
+          </div>
+          <label class="checkbox-label">
+            <input type="checkbox" name="is_pinned" value="1" />
+            <span>تثبيت الملاحظة في أعلى القائمة</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="addNoteModal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ الملاحظة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Note Modal -->
+  <div class="modal-backdrop" id="editNoteModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editNoteTitleHeading">
+      <div class="modal-header">
+        <h3 id="editNoteTitleHeading">تعديل الملاحظة</h3>
+        <button type="button" class="modal-close" data-close-modal="editNoteModal" aria-label="إغلاق">×</button>
+      </div>
+      <form method="post" action="" id="editNoteForm" class="modal-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-body form-stack">
+          <div class="form-group">
+            <label for="editNoteTitle">عنوان الملاحظة</label>
+            <input type="text" id="editNoteTitle" name="title" class="form-control" required="required" />
+          </div>
+          <div class="form-group">
+            <label for="editNoteCategory">التصنيف</label>
+            <select id="editNoteCategory" name="category" class="form-control">
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editNoteContent">المحتوى</label>
+            <textarea id="editNoteContent" name="content" class="form-control textarea-lg" required="required"></textarea>
+          </div>
+          <label class="checkbox-label">
+            <input type="checkbox" id="editNotePinned" name="is_pinned" value="1" />
+            <span>تثبيت الملاحظة في أعلى القائمة</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="editNoteModal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

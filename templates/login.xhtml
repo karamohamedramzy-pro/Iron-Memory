@@ -1,0 +1,63 @@
+{% extends "auth_base.xhtml" %}
+
+{% block title %}تسجيل الدخول — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <div class="auth-header">
+    <h1>تسجيل الدخول</h1>
+    <p>أدخل بيانات حسابك للوصول إلى ملاحظاتك ومصاريفك وأحداثك.</p>
+  </div>
+
+  <form method="post" action="{{ url_for('login') }}" class="form-stack" id="loginForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+    <div class="form-group">
+      <label for="loginIdentifier">اسم المستخدم أو البريد الإلكتروني</label>
+      <input
+        type="text"
+        id="loginIdentifier"
+        name="identifier"
+        class="form-control"
+        value="{{ identifier }}"
+        placeholder="مثال: demo أو name@email.com"
+        required="required"
+        autocomplete="username"
+      />
+    </div>
+
+    <div class="form-group">
+      <label for="loginPassword">كلمة المرور</label>
+      <input
+        type="password"
+        id="loginPassword"
+        name="password"
+        class="form-control"
+        placeholder="أدخل كلمة المرور"
+        required="required"
+        autocomplete="current-password"
+      />
+    </div>
+
+    <div class="form-row-inline">
+      <label class="checkbox-label">
+        <input type="checkbox" name="remember" value="1" checked="checked" />
+        <span>تذكر تسجيل دخولي</span>
+      </label>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">الدخول إلى {{ app_name }}</button>
+  </form>
+
+  <div class="demo-hint">
+    <div class="demo-hint-text">
+      <strong>حساب تجريبي جاهز:</strong>
+      <span>المستخدم: <code>demo</code> — كلمة المرور: <code>demo1234</code></span>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" id="fillDemoBtn">تعبئة تلقائية</button>
+  </div>
+
+  <div class="auth-switch">
+    <span>ليس لديك حساب بعد؟</span>
+    <a href="{{ url_for('register') }}">إنشاء حساب جديد</a>
+  </div>
+{% endblock %}

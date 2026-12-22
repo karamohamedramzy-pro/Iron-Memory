@@ -1,0 +1,294 @@
+{% extends "base.xhtml" %}
+
+{% block title %}التواريخ والأحداث — {{ app_name }}{% endblock %}
+{% block page_title %}التذكير بالتواريخ والأحداث المهمة{% endblock %}
+{% block page_subtitle %}تابع كم يوماً تبقى لوصول كل موعد، مع دعم الأحداث المتكررة سنوياً.{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-primary" data-open-modal="addEventModal" id="openAddEventBtn">+ حدث جديد</button>
+{% endblock %}
+
+{% block content %}
+  <section class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">أحداث اليوم</span>
+        <span class="stat-icon icon-copper">★</span>
+      </div>
+      <div class="stat-value">{{ count_today }}</div>
+      <div class="stat-meta">تستحق المتابعة اليوم</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">خلال 7 أيام</span>
+        <span class="stat-icon icon-rose">!</span>
+      </div>
+      <div class="stat-value">{{ count_week }}</div>
+      <div class="stat-meta">أحداث قريبة جداً</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">خلال 30 يوماً</span>
+        <span class="stat-icon icon-emerald">●</span>
+      </div>
+      <div class="stat-value">{{ count_month }}</div>
+      <div class="stat-meta">أحداث هذا الشهر</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">إجمالي الأحداث</span>
+        <span class="stat-icon icon-slate">#</span>
+      </div>
+      <div class="stat-value">{{ count_total }}</div>
+      <div class="stat-meta">شامل القادمة والسابقة</div>
+    </div>
+  </section>
+
+  <section class="toolbar-card">
+    <form method="get" action="{{ url_for('events_page') }}" class="filter-bar">
+      <div class="filter-field filter-grow">
+        <label for="evSearch" class="sr-only">بحث</label>
+        <input type="text" id="evSearch" name="q" class="form-control" value="{{ search }}" placeholder="ابحث في اسم الحدث أو الملاحظات..." />
+      </div>
+
+      <div class="filter-field">
+        <label for="evStatusFilter" class="sr-only">الحالة</label>
+        <select id="evStatusFilter" name="status" class="form-control">
+          <option value="all"{% if status_filter == 'all' %} selected="selected"{% endif %}>جميع الأحداث</option>
+          <option value="upcoming"{% if status_filter == 'upcoming' %} selected="selected"{% endif %}>القادمة فقط</option>
+          <option value="soon"{% if status_filter == 'soon' %} selected="selected"{% endif %}>القريبة (7 أيام)</option>
+          <option value="past"{% if status_filter == 'past' %} selected="selected"{% endif %}>الماضية</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="evPriorityFilter" class="sr-only">الأولوية</label>
+        <select id="evPriorityFilter" name="priority" class="form-control">
+          <option value="">كل الأولويات</option>
+          <option value="high"{% if priority_filter == 'high' %} selected="selected"{% endif %}>عالية</option>
+          <option value="medium"{% if priority_filter == 'medium' %} selected="selected"{% endif %}>متوسطة</option>
+          <option value="low"{% if priority_filter == 'low' %} selected="selected"{% endif %}>منخفضة</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        {% if search or status_filter != 'all' or priority_filter %}
+          <a href="{{ url_for('events_page') }}" class="btn btn-ghost">إعادة ضبط</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  {% if events %}
+    <section class="events-grid">
+      {% for ev in events %}
+        <article class="event-card event-status-{{ ev.status_kind }}">
+          <div class="event-countdown-box">
+            <span class="countdown-number">
+              {% if ev.days_left == 0 %}
+                0
+              {% else %}
+                {{ ev.abs_days }}
+              {% endif %}
+            </span>
+            <span class="countdown-unit">
+              {% if ev.days_left == 0 %}
+                اليوم
+              {% elif ev.days_left > 0 %}
+                يوم متبقٍ
+              {% else %}
+                يوم مضى
+              {% endif %}
+            </span>
+          </div>
+
+          <div class="event-body">
+            <div class="event-top">
+              <div class="event-badges">
+                <span class="badge badge-{{ ev.status_kind }}">{{ ev.countdown_text }}</span>
+                <span class="badge badge-priority-{{ ev.priority }}">أولوية {{ ev.priority_label }}</span>
+                <span class="badge badge-neutral">{{ ev.category }}</span>
+                {% if ev.is_recurring %}
+                  <span class="badge badge-recurring">متكرر سنوياً</span>
+                {% endif %}
+              </div>
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="icon-action"
+                  title="تعديل"
+                  aria-label="تعديل"
+                  data-edit-event="true"
+                  data-id="{{ ev.id }}"
+                  data-title="{{ ev.title }}"
+                  data-date="{{ ev.event_date }}"
+                  data-category="{{ ev.category }}"
+                  data-priority="{{ ev.priority }}"
+                  data-recurring="{% if ev.is_recurring %}1{% else %}0{% endif %}"
+                  data-notes="{{ ev.notes }}"
+                  data-action="{{ url_for('events_edit', event_id=ev.id) }}"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-action is-danger-hover"
+                  title="حذف"
+                  aria-label="حذف"
+                  data-confirm-delete="true"
+                  data-label="الحدث: {{ ev.title }}"
+                  data-action="{{ url_for('events_delete', event_id=ev.id) }}"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                    <path d="M10 11v6" />
+                    <path d="M14 11v6" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <h3 class="event-title">{{ ev.title }}</h3>
+            {% if ev.notes %}
+              <p class="event-notes">{{ ev.notes }}</p>
+            {% endif %}
+            <div class="event-meta">
+              <span>التاريخ القادم: <strong class="num-cell">{{ ev.target_date_str }}</strong></span>
+              {% if ev.is_recurring and ev.event_date != ev.target_date_str %}
+                <span class="muted">(التاريخ الأصلي: {{ ev.event_date }})</span>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="empty-state">
+      <h3>لا توجد أحداث أو تواريخ مطابقة</h3>
+      <p>أضف مناسباتك ومواعيدك المهمة ليتولى النظام حساب الأيام المتبقية تلقائياً.</p>
+      <button type="button" class="btn btn-primary" data-open-modal="addEventModal">+ إضافة أول حدث</button>
+    </section>
+  {% endif %}
+
+  <!-- Add Event Modal -->
+  <div class="modal-backdrop" id="addEventModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addEventHeading">
+      <div class="modal-header">
+        <h3 id="addEventHeading">إضافة تاريخ أو حدث مهم</h3>
+        <button type="button" class="modal-close" data-close-modal="addEventModal" aria-label="إغلاق">×</button>
+      </div>
+      <form method="post" action="{{ url_for('events_add') }}" class="modal-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-body form-stack">
+          <div class="form-group">
+            <label for="newEvTitle">اسم الحدث</label>
+            <input type="text" id="newEvTitle" name="title" class="form-control" placeholder="مثال: موعد تجديد العقد أو امتحان نهاية الفصل" required="required" />
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="newEvDate">تاريخ الحدث</label>
+              <input type="date" id="newEvDate" name="event_date" class="form-control" value="{{ today_iso }}" required="required" />
+            </div>
+            <div class="form-group">
+              <label for="newEvPriority">الأولوية</label>
+              <select id="newEvPriority" name="priority" class="form-control">
+                <option value="high">عالية</option>
+                <option value="medium" selected="selected">متوسطة</option>
+                <option value="low">منخفضة</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="newEvCategory">التصنيف</label>
+            <select id="newEvCategory" name="category" class="form-control">
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="newEvNotes">ملاحظات التذكير (اختياري)</label>
+            <textarea id="newEvNotes" name="notes" class="form-control" placeholder="تفاصيل أو تحضيرات مطلوبة قبل الموعد..."></textarea>
+          </div>
+
+          <label class="checkbox-label">
+            <input type="checkbox" name="is_recurring" value="1" />
+            <span>تكرار الحدث سنوياً تلقائياً (مثل أعياد الميلاد والاشتراكات)</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="addEventModal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ التذكير</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Event Modal -->
+  <div class="modal-backdrop" id="editEventModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editEventHeading">
+      <div class="modal-header">
+        <h3 id="editEventHeading">تعديل الحدث والتذكير</h3>
+        <button type="button" class="modal-close" data-close-modal="editEventModal" aria-label="إغلاق">×</button>
+      </div>
+      <form method="post" action="" id="editEventForm" class="modal-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-body form-stack">
+          <div class="form-group">
+            <label for="editEvTitle">اسم الحدث</label>
+            <input type="text" id="editEvTitle" name="title" class="form-control" required="required" />
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="editEvDate">تاريخ الحدث</label>
+              <input type="date" id="editEvDate" name="event_date" class="form-control" required="required" />
+            </div>
+            <div class="form-group">
+              <label for="editEvPriority">الأولوية</label>
+              <select id="editEvPriority" name="priority" class="form-control">
+                <option value="high">عالية</option>
+                <option value="medium">متوسطة</option>
+                <option value="low">منخفضة</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editEvCategory">التصنيف</label>
+            <select id="editEvCategory" name="category" class="form-control">
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="editEvNotes">ملاحظات التذكير</label>
+            <textarea id="editEvNotes" name="notes" class="form-control"></textarea>
+          </div>
+
+          <label class="checkbox-label">
+            <input type="checkbox" id="editEvRecurring" name="is_recurring" value="1" />
+            <span>تكرار الحدث سنوياً تلقائياً</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="editEventModal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

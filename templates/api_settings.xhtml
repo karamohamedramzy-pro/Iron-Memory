@@ -1,0 +1,231 @@
+{% extends "base.xhtml" %}
+
+{% block title %}قاعدة البيانات و API — {{ app_name }}{% endblock %}
+{% block page_title %}إعدادات التخزين والربط عبر API{% endblock %}
+{% block page_subtitle %}استخدم قاعدة البيانات المحلية SQLite أو اربط التطبيق بقاعدة بيانات خارجية عبر REST API مع المزامنة الكاملة.{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('export_backup') }}" class="btn btn-secondary btn-sm">تصدير نسخة JSON</a>
+{% endblock %}
+
+{% block content %}
+  <section class="stats-grid stats-grid-3">
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">الوضع النشط حالياً</span>
+        <span class="stat-icon icon-slate">DB</span>
+      </div>
+      <div class="stat-value stat-value-sm">
+        {% if settings.storage_mode == 'api' %}
+          خارجي (REST API)
+        {% else %}
+          محلي (SQLite)
+        {% endif %}
+      </div>
+      <div class="stat-meta">يمكنك التبديل في أي وقت بأمان</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">البيانات المحلية المحفوظة</span>
+        <span class="stat-icon icon-emerald">✓</span>
+      </div>
+      <div class="stat-value stat-value-sm">{{ local_counts.notes + local_counts.transactions + local_counts.events }} سجل</div>
+      <div class="stat-meta">{{ local_counts.notes }} ملاحظة · {{ local_counts.transactions }} عملية · {{ local_counts.events }} حدث</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-head">
+        <span class="stat-label">آخر مزامنة / اختبار</span>
+        <span class="stat-icon icon-copper">⇄</span>
+      </div>
+      <div class="stat-value stat-value-sm">{{ settings.last_sync_status or 'لم تتم بعد' }}</div>
+      <div class="stat-meta">{{ settings.last_sync_at or 'استخدم أزرار الاختبار والمزامنة أدناه' }}</div>
+    </div>
+  </section>
+
+  <section class="settings-grid">
+    <div class="panel panel-wide">
+      <div class="panel-header">
+        <h2>إعداد مصدر قاعدة البيانات وواجهة API</h2>
+        <span class="badge badge-neutral">آمن ومشفر ضمن الجلسة</span>
+      </div>
+
+      <form method="post" action="{{ url_for('api_settings_page') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="save" />
+
+        <div class="mode-selector">
+          <label class="mode-card">
+            <input type="radio" name="storage_mode" value="local"{% if settings.storage_mode == 'local' %} checked="checked"{% endif %} />
+            <div class="mode-content">
+              <strong>تخزين محلي (SQLite)</strong>
+              <span>حفظ فوري داخل ملف محلي على جهازك بدون الحاجة للإنترنت.</span>
+              <code class="path-code">{{ db_path }}</code>
+            </div>
+          </label>
+
+          <label class="mode-card">
+            <input type="radio" name="storage_mode" value="api"{% if settings.storage_mode == 'api' %} checked="checked"{% endif %} />
+            <div class="mode-content">
+              <strong>قاعدة بيانات خارجية (REST API)</strong>
+              <span>قراءة وكتابة الملاحظات والمصاريف والأحداث مباشرة عبر HTTP API.</span>
+              <span class="muted">يدعم Supabase و FastAPI و Express و Django REST وغيرها.</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="apiBaseUrl">رابط الـ API الأساسي (Base URL)</label>
+            <input
+              type="url"
+              id="apiBaseUrl"
+              name="api_base_url"
+              class="form-control ltr-input"
+              value="{{ settings.api_base_url }}"
+              placeholder="http://127.0.0.1:5001 أو https://api.example.com"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="apiKey">مفتاح الـ API / التوكن (API Key / Token)</label>
+            <input
+              type="password"
+              id="apiKey"
+              name="api_key"
+              class="form-control ltr-input"
+              value=""
+              placeholder="{% if has_api_key %}•••••••• محفوظ مسبقاً (اتركه فارغاً للإبقاء عليه){% else %}اختياري إن كان الـ API يتطلب مصادقة{% endif %}"
+            />
+            {% if has_api_key %}
+              <label class="checkbox-label checkbox-sm">
+                <input type="checkbox" name="clear_api_key" value="1" />
+                <span>مسح المفتاح المحفوظ حالياً</span>
+              </label>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="authHeaderName">اسم ترويسة المصادقة (Header Name)</label>
+            <input
+              type="text"
+              id="authHeaderName"
+              name="auth_header_name"
+              class="form-control ltr-input"
+              value="{{ settings.auth_header_name }}"
+              placeholder="Authorization"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="authPrefix">البادئة (Prefix)</label>
+            <input
+              type="text"
+              id="authPrefix"
+              name="auth_prefix"
+              class="form-control ltr-input"
+              value="{{ settings.auth_prefix }}"
+              placeholder="Bearer (أو اتركه فارغاً لـ x-api-key)"
+            />
+          </div>
+        </div>
+
+        <div class="subsection-title">مسارات نقاط النهاية (Endpoints)</div>
+        <div class="form-grid-4">
+          <div class="form-group">
+            <label for="epHealth">فحص الاتصال</label>
+            <input type="text" id="epHealth" name="health_endpoint" class="form-control ltr-input" value="{{ settings.health_endpoint }}" />
+          </div>
+          <div class="form-group">
+            <label for="epNotes">الملاحظات</label>
+            <input type="text" id="epNotes" name="notes_endpoint" class="form-control ltr-input" value="{{ settings.notes_endpoint }}" />
+          </div>
+          <div class="form-group">
+            <label for="epTransactions">المصاريف والمداخيل</label>
+            <input type="text" id="epTransactions" name="transactions_endpoint" class="form-control ltr-input" value="{{ settings.transactions_endpoint }}" />
+          </div>
+          <div class="form-group">
+            <label for="epEvents">الأحداث والتواريخ</label>
+            <input type="text" id="epEvents" name="events_endpoint" class="form-control ltr-input" value="{{ settings.events_endpoint }}" />
+          </div>
+        </div>
+
+        <div class="form-actions-end">
+          <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>الاختبار والمزامنة</h2>
+      </div>
+      <div class="sync-stack">
+        <form method="post" action="{{ url_for('api_settings_page') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="test" />
+          <button type="submit" class="btn btn-secondary btn-block">اختبار الاتصال بالـ API</button>
+        </form>
+
+        <form method="post" action="{{ url_for('api_settings_page') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="push" />
+          <button type="submit" class="btn btn-primary btn-block">رفع المحلي ← إلى الخارجي (Push)</button>
+        </form>
+
+        <form method="post" action="{{ url_for('api_settings_page') }}" class="pull-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="pull" />
+          <label class="checkbox-label checkbox-sm">
+            <input type="checkbox" name="replace_local" value="1" />
+            <span>استبدال البيانات المحلية بالكامل عند الجلب</span>
+          </label>
+          <button type="submit" class="btn btn-outline-copper btn-block">جلب الخارجي ← إلى المحلي (Pull)</button>
+        </form>
+
+        <hr class="soft-divider" />
+
+        <form method="post" action="{{ url_for('api_settings_page') }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="save_currency" />
+          <div class="form-group">
+            <label for="currencySelect">العملة الافتراضية للحساب</label>
+            <select id="currencySelect" name="currency" class="form-control">
+              {% for code, label in currencies %}
+                <option value="{{ code }}"{% if current_user.currency == code %} selected="selected"{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-secondary btn-block">تحديث العملة</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>مواصفات الـ API المتوقعة</h2>
+      </div>
+      <p class="muted doc-intro">
+        عند ربط أي خادم خارجي، يجب أن يدعم العمليات التالية بصيغة JSON (يمكنك تجربة الخادم المرفق <code>mock_api_server.py</code> على المنفذ <code>5001</code>):
+      </p>
+      <ul class="api-spec-list">
+        <li><code>GET /health</code> — إرجاع رمز <code>200</code> للتأكد من الجاهزية.</li>
+        <li><code>GET / POST /notes</code> و <code>PUT / DELETE /notes/{id}</code></li>
+        <li><code>GET / POST /transactions</code> و <code>PUT / DELETE /transactions/{id}</code></li>
+        <li><code>GET / POST /events</code> و <code>PUT / DELETE /events/{id}</code></li>
+      </ul>
+      <pre class="code-box"><code>{
+  "data": [
+    {
+      "id": 1,
+      "title": "عنوان السجل",
+      "category": "عام"
+    }
+  ]
+}</code></pre>
+    </div>
+  </section>
+{% endblock %}
