@@ -6,8 +6,8 @@
   <h1>مرحباً بعودتك</h1>
   <p class="muted">سجّل الدخول للوصول إلى ملاحظاتك ومصاريفك وتذكيراتك.</p>
   <form action="{{ url_for('login') }}" method="post">
-    <label for="username">اسم المستخدم أو البريد الإلكتروني</label>
-    <input type="text" id="username" name="username" required="required" placeholder="مثال: demo" />
+    <label for="username">اسم المستخدم أو البريد الإلكتروني أو رقم الهاتف</label>
+    <input type="text" id="username" name="username" required="required" placeholder="مثال: demo أو 0551234567" />
     <label for="password">كلمة المرور</label>
     <input type="password" id="password" name="password" required="required" placeholder="&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;" />
     <input type="submit" value="تسجيل الدخول" class="btn btn-primary btn-full" />

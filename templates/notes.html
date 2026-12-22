@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1>&#128221; الملاحظات</h1>
-    <p class="muted">إضافة، تعديل، وحذف ملاحظاتك. الملاحظات المثبتة تظهر في الأعلى.</p>
+    <p class="muted">إضافة، تعديل، وحذف ملاحظاتك. اضغط النقاط الثلاث &#8942; في زاوية أي ملاحظة للحذف أو المشاركة برقم الهاتف.</p>
   </div>
   <form action="{{ url_for('notes') }}" method="get" class="search-form">
     <input type="text" name="q" value="{{ q }}" placeholder="ابحث في الملاحظات..." />
@@ -39,28 +39,101 @@
 </section>
 
 <section class="panel">
-  <h2>ملاحظاتي ({{ notes|length }})</h2>
+  <h2>ملاحظاتي والملاحظات المشتركة معي ({{ notes|length }})</h2>
   {% if notes %}
     <div class="items-grid">
     {% for note in notes %}
-      <article class="item-card">
+      <article class="item-card note-card">
+        <div class="dots-wrap">
+          <button type="button" class="dots-btn" data-menu-toggle="note-menu-{{ note.id }}" title="خيارات الملاحظة" aria-label="خيارات الملاحظة">&#8942;</button>
+          <div class="note-menu" id="note-menu-{{ note.id }}">
+            {% if note.editable %}
+            <a class="menu-item" href="{{ url_for('notes', edit=note.id) }}">&#9999;&#65038; تعديل الملاحظة</a>
+            {% endif %}
+            {% if note.access == 'owner' %}
+            <button type="button" class="menu-item share-open" data-target="share-box-{{ note.id }}" data-permission="read">&#128279; مشاركة &mdash; قراءة فقط</button>
+            <button type="button" class="menu-item share-open" data-target="share-box-{{ note.id }}" data-permission="write">&#9999;&#65038; مشاركة &mdash; قراءة وكتابة</button>
+            <form action="{{ url_for('notes_delete', note_id=note.id) }}" method="post" class="confirm-delete">
+              <button type="submit" class="menu-item menu-danger">&#128465; حذف الملاحظة</button>
+            </form>
+            {% elif note.access == 'read' %}
+            <span class="menu-note">مشتركة معك للقراءة فقط</span>
+            {% endif %}
+          </div>
+        </div>
+
         <div class="item-head">
           <strong>{{ note.title }}</strong>
-          {% if note.pinned %}<span class="badge badge-today">مثبتة</span>{% endif %}
+          <span class="head-badges">
+            {% if note.pinned %}<span class="badge badge-today">مثبتة</span>{% endif %}
+            {% if note.shared_with_me %}
+              <span class="badge badge-shared-me">مشتركة معي</span>
+              {% if note.access == 'write' %}<span class="badge badge-share-write">قراءة وكتابة</span>{% else %}<span class="badge badge-share-read">قراءة فقط</span>{% endif %}
+            {% elif note.shares %}
+              <span class="badge badge-future">مشتركة</span>
+            {% endif %}
+          </span>
         </div>
         <p class="item-text">{{ note.content or '' }}</p>
-        <div class="muted small">التصنيف: {{ note.category }} &middot; آخر تعديل: {{ note.updated_at }}</div>
+        <div class="muted small">
+          التصنيف: {{ note.category }} &middot; آخر تعديل: {{ note.updated_at }}
+          {% if note.shared_with_me %} &middot; من: {{ note.owner_username }}{% endif %}
+        </div>
+
+        {% if note.access == 'owner' and note.shares %}
+        <div class="shares-list">
+          <strong class="small">مشتركة مع:</strong>
+          {% for share in note.shares %}
+          <div class="share-row">
+            <span>{{ share.shared_username }} <span class="muted" dir="ltr">({{ share.shared_phone }})</span>
+              <span class="badge {% if share.permission == 'write' %}badge-share-write{% else %}badge-share-read{% endif %}">{% if share.permission == 'write' %}قراءة وكتابة{% else %}قراءة فقط{% endif %}</span>
+            </span>
+            <form action="{{ url_for('notes_unshare', note_id=note.id, share_id=share.share_id) }}" method="post" class="inline-form confirm-unshare">
+              <input type="submit" value="إلغاء المشاركة" class="btn btn-ghost-dark btn-small" />
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if note.access == 'owner' %}
+        <div class="share-box" id="share-box-{{ note.id }}">
+          <form action="{{ url_for('notes_share', note_id=note.id) }}" method="post">
+            <label for="share-phone-{{ note.id }}">رقم هاتف الشخص المراد مشاركته *</label>
+            <input type="text" id="share-phone-{{ note.id }}" name="phone" required="required" placeholder="0551234567" dir="ltr" />
+            <label for="share-permission-{{ note.id }}">نوع المشاركة</label>
+            <select id="share-permission-{{ note.id }}" name="permission" class="share-permission">
+              <option value="read">قراءة فقط &mdash; يرى الملاحظة ولا يستطيع تعديلها أو حذفها</option>
+              <option value="write">قراءة وكتابة &mdash; يستطيع أيضاً تعديل الملاحظة</option>
+            </select>
+            <div class="form-actions">
+              <input type="submit" value="مشاركة الملاحظة" class="btn btn-accent btn-small" />
+              <button type="button" class="btn btn-ghost-dark btn-small share-close" data-target="share-box-{{ note.id }}">إلغاء</button>
+            </div>
+            <p class="muted small">يجب أن يكون لدى الشخص حساب في الذاكرة الحديدية مسجل بنفس رقم الهاتف.</p>
+          </form>
+        </div>
+        {% endif %}
+
         <div class="item-actions">
+          {% if note.editable %}
           <a class="btn btn-secondary btn-small" href="{{ url_for('notes', edit=note.id) }}">تعديل</a>
+          {% endif %}
+          {% if note.access == 'owner' %}
           <form action="{{ url_for('notes_delete', note_id=note.id) }}" method="post" class="inline-form confirm-delete">
             <input type="submit" value="حذف" class="btn btn-danger btn-small" />
           </form>
+          {% elif note.access == 'read' %}
+          <span class="muted small">قراءة فقط &mdash; لا يمكنك التعديل أو الحذف أو إعادة المشاركة</span>
+          {% elif note.access == 'write' %}
+          <span class="muted small">يمكنك التعديل &mdash; الحذف والمشاركة لصاحب الملاحظة فقط</span>
+          {% endif %}
         </div>
       </article>
     {% endfor %}
     </div>
   {% else %}
-    <p class="muted">لا توجد ملاحظات مطابقة. أضف أول ملاحظة من الأعلى.</p>
+    <p class="muted">لا توجد ملاحظات مطابقة. أضف أول ملاحظة من الأعلى، أو شارك شخصاً ملاحظة معك برقم هاتفك ستظهر هنا.</p>
   {% endif %}
 </section>
 {% endblock %}

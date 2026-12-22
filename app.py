@@ -10,6 +10,7 @@
 import io
 import json
 import os
+import re
 import secrets
 import sqlite3
 import urllib.error
@@ -52,6 +53,7 @@ def init_db():
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
             username      TEXT UNIQUE NOT NULL,
             email         TEXT UNIQUE NOT NULL,
+            phone         TEXT,
             password_hash TEXT NOT NULL,
             api_token     TEXT,
             created_at    TEXT DEFAULT CURRENT_TIMESTAMP
@@ -91,6 +93,17 @@ def init_db():
             created_at     TEXT DEFAULT CURRENT_TIMESTAMP
         );
 
+        CREATE TABLE IF NOT EXISTS note_shares (
+            id                INTEGER PRIMARY KEY AUTOINCREMENT,
+            note_id           INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+            owner_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            shared_with_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            permission        TEXT NOT NULL DEFAULT 'read'
+                              CHECK (permission IN ('read', 'write')),
+            created_at        TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (note_id, shared_with_id)
+        );
+
         CREATE TABLE IF NOT EXISTS sync_settings (
             user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             api_base_url TEXT DEFAULT '',
@@ -104,13 +117,34 @@ def init_db():
     )
     conn.commit()
 
+    # ترحيل (Migration) لقواعد البيانات القديمة: إضافة عمود الهاتف إن غاب
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+    if "phone" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN phone TEXT")
+        conn.commit()
+    try:
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone "
+            "ON users(phone) WHERE phone IS NOT NULL"
+        )
+        conn.commit()
+    except sqlite3.Error:
+        pass
+    # إعطاء الحساب التجريبي رقم هاتف افتراضي إن لم يكن له رقم بعد
+    conn.execute(
+        "UPDATE users SET phone='0550000000' "
+        "WHERE username='demo' AND (phone IS NULL OR phone='')"
+    )
+    conn.commit()
+
     # إنشاء حساب تجريبي أول مرة (demo / 123456) مع بيانات توضيحية
     cur = conn.execute("SELECT COUNT(*) AS c FROM users")
     if cur.fetchone()["c"] == 0:
         token = secrets.token_hex(16)
         cur = conn.execute(
-            "INSERT INTO users (username, email, password_hash, api_token) VALUES (?, ?, ?, ?)",
-            ("demo", "demo@ironmemory.local",
+            "INSERT INTO users (username, email, phone, password_hash, api_token) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("demo", "demo@ironmemory.local", "0550000000",
              generate_password_hash("123456"), token),
         )
         uid = cur.lastrowid
@@ -160,6 +194,43 @@ def login_required(view):
 
 def current_user_id():
     return session.get("user_id")
+
+
+def normalize_phone(raw):
+    """توحيد صيغة رقم الهاتف: إزالة المسافات والرموز،
+    وتحويل البادئة الدولية الجزائرية +213 / 00213 إلى 0."""
+    s = re.sub(r"[\s\-().]", "", str(raw or "").strip())
+    if s.startswith("+213"):
+        s = "0" + s[4:]
+    elif s.startswith("00213"):
+        s = "0" + s[5:]
+    elif s.startswith("213") and len(s) == 12:
+        s = "0" + s[3:]
+    return s
+
+
+def is_valid_phone(normalized):
+    """رقم محلي من 10 أرقام يبدأ بـ 0، أو رقم دولي بصيغة + وأرقام."""
+    if re.fullmatch(r"0\d{9}", normalized or ""):
+        return True
+    return bool(re.fullmatch(r"\+\d{9,14}", normalized or ""))
+
+
+def get_note_access(conn, note_id, user_id):
+    """إرجاع (note_dict, access) حيث access = owner | write | read | None."""
+    row = conn.execute("SELECT * FROM notes WHERE id=?", (note_id,)).fetchone()
+    if not row:
+        return None, None
+    note = dict(row)
+    if note["user_id"] == user_id:
+        return note, "owner"
+    share = conn.execute(
+        "SELECT permission FROM note_shares WHERE note_id=? AND shared_with_id=?",
+        (note_id, user_id),
+    ).fetchone()
+    if share:
+        return note, share["permission"]
+    return note, None
 
 
 def days_remaining(event_date_str):
@@ -322,11 +393,15 @@ def register():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         email = request.form.get("email", "").strip().lower()
+        phone = normalize_phone(request.form.get("phone", ""))
         password = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
 
-        if not username or not email or not password:
-            flash("يرجى ملء جميع الحقول.", "error")
+        if not username or not email or not phone or not password:
+            flash("يرجى ملء جميع الحقول بما فيها رقم الهاتف.", "error")
+            return redirect(url_for("register"))
+        if not is_valid_phone(phone):
+            flash("رقم الهاتف غير صحيح. أدخل رقماً من 10 أرقام مثل 0551234567.", "error")
             return redirect(url_for("register"))
         if password != confirm:
             flash("كلمتا المرور غير متطابقتين.", "error")
@@ -337,17 +412,19 @@ def register():
 
         conn = get_db()
         exists = conn.execute(
-            "SELECT id FROM users WHERE username=? OR email=?", (username, email)
+            "SELECT id FROM users WHERE username=? OR email=? OR phone=?",
+            (username, email, phone),
         ).fetchone()
         if exists:
             conn.close()
-            flash("اسم المستخدم أو البريد الإلكتروني مستعمل من قبل.", "error")
+            flash("اسم المستخدم أو البريد الإلكتروني أو رقم الهاتف مستعمل من قبل.", "error")
             return redirect(url_for("register"))
 
         token = secrets.token_hex(16)
         cur = conn.execute(
-            "INSERT INTO users (username, email, password_hash, api_token) VALUES (?,?,?,?)",
-            (username, email, generate_password_hash(password), token),
+            "INSERT INTO users (username, email, phone, password_hash, api_token) "
+            "VALUES (?,?,?,?,?)",
+            (username, email, phone, generate_password_hash(password), token),
         )
         uid = cur.lastrowid
         conn.execute("INSERT INTO sync_settings (user_id) VALUES (?)", (uid,))
@@ -368,7 +445,8 @@ def login():
         password = request.form.get("password", "")
         conn = get_db()
         user = conn.execute(
-            "SELECT * FROM users WHERE username=? OR email=?", (username, username.lower())
+            "SELECT * FROM users WHERE username=? OR email=? OR phone=?",
+            (username, username.lower(), normalize_phone(username)),
         ).fetchone()
         conn.close()
         if user and check_password_hash(user["password_hash"], password):
@@ -398,18 +476,54 @@ def notes():
     q = request.args.get("q", "").strip()
     edit_id = request.args.get("edit", type=int)
     conn = get_db()
+
+    # ملاحظاتي + الملاحظات المشتركة معي (قراءة فقط أو قراءة وكتابة)
     if q:
         rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM notes WHERE user_id=? AND (title LIKE ? OR content LIKE ?) "
-            "ORDER BY pinned DESC, updated_at DESC", (uid, f"%{q}%", f"%{q}%"))]
+            "SELECT n.*, s.permission AS shared_permission, u.username AS owner_username "
+            "FROM notes n "
+            "LEFT JOIN note_shares s ON s.note_id=n.id AND s.shared_with_id=? "
+            "LEFT JOIN users u ON u.id=n.user_id "
+            "WHERE (n.user_id=? OR s.id IS NOT NULL) "
+            "AND (n.title LIKE ? OR n.content LIKE ?) "
+            "ORDER BY n.pinned DESC, n.updated_at DESC",
+            (uid, uid, f"%{q}%", f"%{q}%"))]
     else:
         rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM notes WHERE user_id=? ORDER BY pinned DESC, updated_at DESC", (uid,))]
+            "SELECT n.*, s.permission AS shared_permission, u.username AS owner_username "
+            "FROM notes n "
+            "LEFT JOIN note_shares s ON s.note_id=n.id AND s.shared_with_id=? "
+            "LEFT JOIN users u ON u.id=n.user_id "
+            "WHERE (n.user_id=? OR s.id IS NOT NULL) "
+            "ORDER BY n.pinned DESC, n.updated_at DESC",
+            (uid, uid))]
+
+    for note in rows:
+        if note["user_id"] == uid:
+            note["access"] = "owner"
+        else:
+            note["access"] = note.get("shared_permission") or "read"
+        note["shared_with_me"] = note["user_id"] != uid
+        note["editable"] = note["access"] in ("owner", "write")
+        # الأشخاص الذين شاركتُ معهم هذه الملاحظة (تظهر للمالك فقط)
+        if note["access"] == "owner":
+            note["shares"] = [dict(r) for r in conn.execute(
+                "SELECT s.id AS share_id, s.permission, u.username AS shared_username, "
+                "u.phone AS shared_phone "
+                "FROM note_shares s JOIN users u ON u.id=s.shared_with_id "
+                "WHERE s.note_id=? ORDER BY s.created_at ASC", (note["id"],))]
+        else:
+            note["shares"] = []
+
     editing = None
     if edit_id:
-        row = conn.execute(
-            "SELECT * FROM notes WHERE id=? AND user_id=?", (edit_id, uid)).fetchone()
-        editing = dict(row) if row else None
+        note_obj, access = get_note_access(conn, edit_id, uid)
+        if access in ("owner", "write"):
+            editing = note_obj
+        elif access == "read":
+            flash("هذه الملاحظة مشتركة معك للقراءة فقط، لا يمكنك تعديلها.", "error")
+        elif note_obj:
+            flash("لا يمكنك الوصول إلى هذه الملاحظة.", "error")
     conn.close()
     return render_template("notes.html", notes=rows, editing=editing, q=q)
 
@@ -428,10 +542,17 @@ def notes_save():
         return redirect(url_for("notes"))
     conn = get_db()
     if note_id:
+        _note, access = get_note_access(conn, note_id, uid)
+        if access not in ("owner", "write"):
+            conn.close()
+            flash("لا يمكنك تعديل هذه الملاحظة. "
+                  "التعديل مسموح فقط للمالك أو لمن شُركت معه بصلاحية القراءة والكتابة.",
+                  "error")
+            return redirect(url_for("notes"))
         conn.execute(
             "UPDATE notes SET title=?, content=?, category=?, pinned=?, updated_at=CURRENT_TIMESTAMP "
-            "WHERE id=? AND user_id=?",
-            (title, content, category, pinned, note_id, uid),
+            "WHERE id=?",
+            (title, content, category, pinned, note_id),
         )
         flash("تم تعديل الملاحظة بنجاح.", "success")
     else:
@@ -448,11 +569,82 @@ def notes_save():
 @app.route("/notes/delete/<int:note_id>", methods=["POST"])
 @login_required
 def notes_delete(note_id):
+    uid = current_user_id()
     conn = get_db()
-    conn.execute("DELETE FROM notes WHERE id=? AND user_id=?", (note_id, current_user_id()))
+    _note, access = get_note_access(conn, note_id, uid)
+    if access != "owner":
+        conn.close()
+        flash("لا يمكنك حذف هذه الملاحظة، الحذف لصاحب الملاحظة فقط.", "error")
+        return redirect(url_for("notes"))
+    conn.execute("DELETE FROM notes WHERE id=? AND user_id=?", (note_id, uid))
     conn.commit()
     conn.close()
     flash("تم حذف الملاحظة.", "success")
+    return redirect(url_for("notes"))
+
+
+@app.route("/notes/<int:note_id>/share", methods=["POST"])
+@login_required
+def notes_share(note_id):
+    """مشاركة ملاحظة مع مستخدم آخر عبر رقم هاتفه (قراءة فقط أو قراءة وكتابة)."""
+    uid = current_user_id()
+    phone = normalize_phone(request.form.get("phone", ""))
+    permission = request.form.get("permission", "read")
+    if permission not in ("read", "write"):
+        permission = "read"
+    if not is_valid_phone(phone):
+        flash("رقم الهاتف غير صحيح. أدخل رقماً من 10 أرقام مثل 0551234567.", "error")
+        return redirect(url_for("notes"))
+    conn = get_db()
+    _note, access = get_note_access(conn, note_id, uid)
+    if access != "owner":
+        conn.close()
+        flash("يمكن لصاحب الملاحظة فقط مشاركتها مع الآخرين.", "error")
+        return redirect(url_for("notes"))
+    recipient = conn.execute(
+        "SELECT id, username FROM users WHERE phone=?", (phone,)
+    ).fetchone()
+    if not recipient:
+        conn.close()
+        flash("لا يوجد أي مستخدم مسجل بهذا الرقم. "
+              "تأكد من رقم الهاتف ومن أن الشخص أنشأ حسابه أولاً.", "error")
+        return redirect(url_for("notes"))
+    if recipient["id"] == uid:
+        conn.close()
+        flash("هذه ملاحظتك أصلاً، لا يمكنك مشاركتها مع نفسك.", "error")
+        return redirect(url_for("notes"))
+    conn.execute(
+        "INSERT INTO note_shares (note_id, owner_id, shared_with_id, permission) "
+        "VALUES (?,?,?,?) "
+        "ON CONFLICT(note_id, shared_with_id) DO UPDATE SET permission=excluded.permission",
+        (note_id, uid, recipient["id"], permission),
+    )
+    conn.commit()
+    conn.close()
+    perm_label = "قراءة وكتابة" if permission == "write" else "قراءة فقط"
+    flash(f"تمت مشاركة الملاحظة مع {recipient['username']} "
+          f"({phone}) بصلاحية: {perm_label}.", "success")
+    return redirect(url_for("notes"))
+
+
+@app.route("/notes/<int:note_id>/unshare/<int:share_id>", methods=["POST"])
+@login_required
+def notes_unshare(note_id, share_id):
+    """إلغاء مشاركة ملاحظة مع شخص (لصاحب الملاحظة فقط)."""
+    uid = current_user_id()
+    conn = get_db()
+    _note, access = get_note_access(conn, note_id, uid)
+    if access != "owner":
+        conn.close()
+        flash("يمكن لصاحب الملاحظة فقط إلغاء المشاركة.", "error")
+        return redirect(url_for("notes"))
+    conn.execute(
+        "DELETE FROM note_shares WHERE id=? AND note_id=? AND owner_id=?",
+        (share_id, note_id, uid),
+    )
+    conn.commit()
+    conn.close()
+    flash("تم إلغاء المشاركة مع هذا الشخص.", "success")
     return redirect(url_for("notes"))
 
 
