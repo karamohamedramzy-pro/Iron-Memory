@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}المصاريف والمداخيل - الذاكرة الحديدية{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>&#128176; المصاريف والمداخيل اليومية</h1>
+    <p class="muted">سجّل دخلك ومصاريفك يوماً بيوم، وعدّل أو احذف أي حركة.</p>
+  </div>
+</div>
+
+<div class="cards-grid">
+  <div class="stat-card"><div class="stat-label">دخل اليوم</div><div class="stat-value text-income">{{ "%.2f"|format(summary.today_income) }} دج</div></div>
+  <div class="stat-card"><div class="stat-label">مصاريف اليوم</div><div class="stat-value text-expense">{{ "%.2f"|format(summary.today_expense) }} دج</div></div>
+  <div class="stat-card"><div class="stat-label">صافي اليوم</div><div class="stat-value">{{ "%.2f"|format(summary.today_balance) }} دج</div></div>
+  <div class="stat-card"><div class="stat-label">صافي هذا الشهر</div><div class="stat-value {% if summary.month_balance >= 0 %}text-income{% else %}text-expense{% endif %}">{{ "%.2f"|format(summary.month_balance) }} دج</div><div class="stat-sub">دخل {{ "%.2f"|format(summary.month_income) }} &middot; مصاريف {{ "%.2f"|format(summary.month_expense) }}</div></div>
+</div>
+
+<section class="panel">
+  <h2>{% if editing %}تعديل الحركة المالية{% else %}إضافة حركة مالية جديدة{% endif %}</h2>
+  <form action="{{ url_for('finances_save') }}" method="post">
+    {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
+    <div class="form-row">
+      <div class="form-group">
+        <label for="type">النوع *</label>
+        <select id="type" name="type">
+          <option value="expense" {% if editing and editing.type == 'expense' %}selected="selected"{% endif %}>مصروف</option>
+          <option value="income" {% if editing and editing.type == 'income' %}selected="selected"{% endif %}>دخل (مدخول)</option>
+        </select>
+      </div>
+      <div class="form-group grow">
+        <label for="title">العنوان *</label>
+        <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="مثال: تسوق، راتب، فاتورة كهرباء..." />
+      </div>
+      <div class="form-group">
+        <label for="amount">المبلغ (دج) *</label>
+        <input type="number" id="amount" name="amount" required="required" step="any" min="0" value="{{ editing.amount if editing else '' }}" placeholder="0.00" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="category">التصنيف</label>
+        <input type="text" id="category" name="category" value="{{ editing.category if editing else 'عام' }}" placeholder="طعام، نقل، راتب..." />
+      </div>
+      <div class="form-group">
+        <label for="date">التاريخ *</label>
+        <input type="date" id="date" name="date" required="required" value="{{ editing.date if editing else today }}" />
+      </div>
+      <div class="form-group grow">
+        <label for="note">ملاحظة</label>
+        <input type="text" id="note" name="note" value="{{ editing.note if editing else '' }}" placeholder="ملاحظة اختيارية" />
+      </div>
+    </div>
+    <div class="form-actions">
+      <input type="submit" value="{% if editing %}حفظ التعديل{% else %}إضافة الحركة{% endif %}" class="btn btn-primary" />
+      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('finances') }}">إلغاء التعديل</a>{% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head-row">
+    <h2>مراجعة الحركات ({{ transactions|length }})</h2>
+    <div class="filter-links">
+      <a href="{{ url_for('finances', type='all') }}" class="{% if type_filter == 'all' %}active{% endif %}">الكل</a>
+      <a href="{{ url_for('finances', type='income') }}" class="{% if type_filter == 'income' %}active{% endif %}">المداخيل فقط</a>
+      <a href="{{ url_for('finances', type='expense') }}" class="{% if type_filter == 'expense' %}active{% endif %}">المصاريف فقط</a>
+    </div>
+  </div>
+  {% if transactions %}
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr><th>التاريخ</th><th>العنوان</th><th>التصنيف</th><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>إجراءات</th></tr>
+    </thead>
+    <tbody>
+    {% for tx in transactions %}
+      <tr>
+        <td>{{ tx.date }}</td>
+        <td><strong>{{ tx.title }}</strong></td>
+        <td>{{ tx.category }}</td>
+        <td><span class="badge {% if tx.type == 'income' %}badge-income{% else %}badge-expense{% endif %}">{% if tx.type == 'income' %}دخل{% else %}مصروف{% endif %}</span></td>
+        <td class="{% if tx.type == 'income' %}text-income{% else %}text-expense{% endif %}"><strong>{% if tx.type == 'income' %}+{% else %}-{% endif %} {{ "%.2f"|format(tx.amount) }} دج</strong></td>
+        <td class="muted">{{ tx.note or '' }}</td>
+        <td>
+          <span class="item-actions nowrap">
+            <a class="btn btn-secondary btn-small" href="{{ url_for('finances', edit=tx.id) }}">تعديل</a>
+            <form action="{{ url_for('finances_delete', tx_id=tx.id) }}" method="post" class="inline-form confirm-delete">
+              <input type="submit" value="حذف" class="btn btn-danger btn-small" />
+            </form>
+          </span>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="muted">لا توجد حركات مطابقة لهذا الفلتر.</p>
+  {% endif %}
+</section>
+{% endblock %}

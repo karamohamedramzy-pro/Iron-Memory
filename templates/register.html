@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}إنشاء حساب - الذاكرة الحديدية{% endblock %}
+{% block content %}
+<div class="auth-box">
+  <div class="auth-icon">&#128221;</div>
+  <h1>إنشاء حساب جديد</h1>
+  <p class="muted">أنشئ حسابك وابدأ بتنظيم ملاحظاتك ومصاريفك وأحداثك المهمة.</p>
+  <form action="{{ url_for('register') }}" method="post">
+    <label for="username">اسم المستخدم</label>
+    <input type="text" id="username" name="username" required="required" placeholder="اختر اسم مستخدم" />
+    <label for="email">البريد الإلكتروني</label>
+    <input type="email" id="email" name="email" required="required" placeholder="example@mail.com" />
+    <label for="password">كلمة المرور</label>
+    <input type="password" id="password" name="password" required="required" placeholder="6 أحرف على الأقل" />
+    <label for="confirm_password">تأكيد كلمة المرور</label>
+    <input type="password" id="confirm_password" name="confirm_password" required="required" placeholder="أعد كتابة كلمة المرور" />
+    <input type="submit" value="إنشاء الحساب" class="btn btn-primary btn-full" />
+  </form>
+  <p class="auth-link">عندك حساب من قبل؟ <a href="{{ url_for('login') }}">تسجيل الدخول</a></p>
+</div>
+{% endblock %}

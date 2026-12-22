@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ar" lang="ar" dir="rtl">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{% block title %}الذاكرة الحديدية{% endblock %}</title>
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+<div class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}">
+      <span class="brand-icon">&#9881;</span>
+      <span>الذاكرة الحديدية</span>
+    </a>
+    {% if session.get('user_id') %}
+    <div class="nav-wrap">
+      <nav class="main-nav">
+        <a href="{{ url_for('dashboard') }}">لوحة التحكم</a>
+        <a href="{{ url_for('notes') }}">الملاحظات</a>
+        <a href="{{ url_for('finances') }}">المصاريف والمداخيل</a>
+        <a href="{{ url_for('events') }}">الأحداث والتذكيرات</a>
+        <a href="{{ url_for('sync_page') }}">المزامنة الخارجية API</a>
+      </nav>
+      <span class="user-chip">{{ session.get('username', '') }}</span>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('logout') }}">تسجيل الخروج</a>
+    </div>
+    {% else %}
+    <div class="nav-wrap">
+      <a class="btn btn-ghost btn-small" href="{{ url_for('login') }}">تسجيل الدخول</a>
+      <a class="btn btn-accent btn-small" href="{{ url_for('register') }}">إنشاء حساب</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+</div>
+
+<main class="container main-content">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <p>الذاكرة الحديدية &mdash; &copy; 2026 &middot; الحفظ محلي في SQLite مع إمكانية المزامنة عبر API &middot; قوالب XHTML 1.0 Strict</p>
+  </div>
+</footer>
+
+<script type="text/javascript" src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

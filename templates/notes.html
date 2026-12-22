@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}الملاحظات - الذاكرة الحديدية{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>&#128221; الملاحظات</h1>
+    <p class="muted">إضافة، تعديل، وحذف ملاحظاتك. الملاحظات المثبتة تظهر في الأعلى.</p>
+  </div>
+  <form action="{{ url_for('notes') }}" method="get" class="search-form">
+    <input type="text" name="q" value="{{ q }}" placeholder="ابحث في الملاحظات..." />
+    <input type="submit" value="بحث" class="btn btn-secondary" />
+  </form>
+</div>
+
+<section class="panel">
+  <h2>{% if editing %}تعديل الملاحظة{% else %}إضافة ملاحظة جديدة{% endif %}</h2>
+  <form action="{{ url_for('notes_save') }}" method="post">
+    {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
+    <div class="form-row">
+      <div class="form-group grow">
+        <label for="title">عنوان الملاحظة *</label>
+        <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="عنوان الملاحظة" />
+      </div>
+      <div class="form-group">
+        <label for="category">التصنيف</label>
+        <input type="text" id="category" name="category" value="{{ editing.category if editing else 'عام' }}" placeholder="عام، عمل، دراسة..." />
+      </div>
+      <div class="form-group check-group">
+        <label><input type="checkbox" name="pinned" value="1" {% if editing and editing.pinned %}checked="checked"{% endif %} /> تثبيت في الأعلى</label>
+      </div>
+    </div>
+    <label for="content">محتوى الملاحظة</label>
+    <textarea id="content" name="content" rows="4" placeholder="اكتب ملاحظتك هنا...">{{ editing.content if editing else '' }}</textarea>
+    <div class="form-actions">
+      <input type="submit" value="{% if editing %}حفظ التعديل{% else %}إضافة الملاحظة{% endif %}" class="btn btn-primary" />
+      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('notes') }}">إلغاء التعديل</a>{% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>ملاحظاتي ({{ notes|length }})</h2>
+  {% if notes %}
+    <div class="items-grid">
+    {% for note in notes %}
+      <article class="item-card">
+        <div class="item-head">
+          <strong>{{ note.title }}</strong>
+          {% if note.pinned %}<span class="badge badge-today">مثبتة</span>{% endif %}
+        </div>
+        <p class="item-text">{{ note.content or '' }}</p>
+        <div class="muted small">التصنيف: {{ note.category }} &middot; آخر تعديل: {{ note.updated_at }}</div>
+        <div class="item-actions">
+          <a class="btn btn-secondary btn-small" href="{{ url_for('notes', edit=note.id) }}">تعديل</a>
+          <form action="{{ url_for('notes_delete', note_id=note.id) }}" method="post" class="inline-form confirm-delete">
+            <input type="submit" value="حذف" class="btn btn-danger btn-small" />
+          </form>
+        </div>
+      </article>
+    {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">لا توجد ملاحظات مطابقة. أضف أول ملاحظة من الأعلى.</p>
+  {% endif %}
+</section>
+{% endblock %}

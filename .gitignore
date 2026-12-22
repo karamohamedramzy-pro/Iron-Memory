@@ -1,0 +1,14 @@
+# قاعدة البيانات المحلية (تُنشأ تلقائياً عند أول تشغيل)
+data.db
+*.db-journal
+
+# بايثون
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# نظام التشغيل
+.DS_Store
+Thumbs.db
