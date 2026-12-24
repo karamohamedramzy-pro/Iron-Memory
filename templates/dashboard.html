@@ -1,39 +1,62 @@
 {% extends "base.html" %}
-{% block title %}لوحة التحكم - الذاكرة الحديدية{% endblock %}
+{% block title %}{{ t('home') }} - {{ t('app_name') }}{% endblock %}
 {% block content %}
-<div class="page-head">
+<section class="hero" id="hero">
+  <div class="hero-bg hero-bg-a active" id="heroBgA"></div>
+  <div class="hero-bg hero-bg-b" id="heroBgB"></div>
+  <video id="heroVideo" class="hero-video" muted="muted" loop="loop" playsinline="playsinline" preload="none">
+    <source src="{{ url_for('static', filename='videos/hero.mp4') }}" type="video/mp4" />
+  </video>
+  <div class="hero-overlay"></div>
+  <div class="hero-content">
+    <h1>{{ t('app_name') }}</h1>
+    <p class="hero-subtitle">{{ t('hero_subtitle') }}</p>
+    <div class="hero-datetime">
+      <div class="hero-date" id="heroDate">{{ today.strftime('%d/%m/%Y') }}</div>
+      <div class="hero-clock" id="heroClock">--:--:--</div>
+    </div>
+    <div class="hero-buttons">
+      <button type="button" class="btn btn-accent" id="heroChangeBtn">&#128260; {{ t('change_background') }}</button>
+      <button type="button" class="btn btn-ghost" id="heroVideoBtn">&#9654; {{ t('video_background') }}</button>
+      <a class="btn btn-primary" href="{{ url_for('services') }}">{{ t('go_services') }}</a>
+    </div>
+    <div class="hero-indicators" id="heroIndicators"></div>
+  </div>
+</section>
+
+<div class="page-head home-head">
   <div>
-    <h1>لوحة التحكم</h1>
-    <p class="muted">اليوم: {{ today.strftime('%Y-%m-%d') }} &middot; نظرة شاملة على ملاحظاتك ومالك وأحداثك القادمة.</p>
+    <h1>{{ t('home') }}</h1>
+    <p class="muted">{{ t('home_subtitle') }}</p>
   </div>
 </div>
 
 <div class="cards-grid">
   <div class="stat-card">
-    <div class="stat-label">رصيد هذا الشهر</div>
-    <div class="stat-value {% if stats.balance >= 0 %}text-income{% else %}text-expense{% endif %}">{{ "%.2f"|format(stats.balance) }} دج</div>
-    <div class="stat-sub">دخل: {{ "%.2f"|format(stats.month_income) }} دج &mdash; مصاريف: {{ "%.2f"|format(stats.month_expense) }} دج</div>
+    <div class="stat-label">{{ t('month_balance') }}</div>
+    <div class="stat-value {% if stats.balance >= 0 %}text-income{% else %}text-expense{% endif %}">{{ "%.2f"|format(stats.balance) }} {{ t('currency') }}</div>
+    <div class="stat-sub">{{ t('income_word') }}: {{ "%.2f"|format(stats.month_income) }} {{ t('currency') }} &mdash; {{ t('expenses_word') }}: {{ "%.2f"|format(stats.month_expense) }} {{ t('currency') }}</div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">حركة اليوم</div>
-    <div class="stat-value">{{ "%.2f"|format(stats.today_balance) }} دج</div>
+    <div class="stat-label">{{ t('today_movement') }}</div>
+    <div class="stat-value">{{ "%.2f"|format(stats.today_balance) }} {{ t('currency') }}</div>
     <div class="stat-sub"><span class="text-income">+ {{ "%.2f"|format(stats.today_income) }}</span> &middot; <span class="text-expense">- {{ "%.2f"|format(stats.today_expense) }}</span></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">عدد الملاحظات</div>
+    <div class="stat-label">{{ t('notes_count_card') }}</div>
     <div class="stat-value">{{ stats.notes_count }}</div>
-    <div class="stat-sub"><a href="{{ url_for('notes') }}">عرض الملاحظات وتعديلها &larr;</a></div>
+    <div class="stat-sub"><a href="{{ url_for('notes') }}">{{ t('view_notes') }} &larr;</a></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">الأحداث المسجلة</div>
+    <div class="stat-label">{{ t('events_count_card') }}</div>
     <div class="stat-value">{{ stats.events_count }}</div>
-    <div class="stat-sub"><a href="{{ url_for('events') }}">عرض العد التنازلي &larr;</a></div>
+    <div class="stat-sub"><a href="{{ url_for('events') }}">{{ t('view_countdown') }} &larr;</a></div>
   </div>
 </div>
 
 <div class="two-cols">
   <section class="panel">
-    <h2>&#9203; أقرب الأحداث القادمة</h2>
+    <h2>&#9203; {{ t('upcoming_events') }}</h2>
     {% if upcoming %}
       {% for ev in upcoming %}
       <div class="list-item">
@@ -41,16 +64,16 @@
           <strong>{{ ev.title }}</strong>
           <div class="muted small">{{ ev.event_date }} &middot; {{ ev.category }}</div>
         </div>
-        <span class="badge badge-{% if ev.days == 0 %}today{% elif ev.days is not none and ev.days <= 7 %}soon{% else %}future{% endif %}">{{ ev.days_label }}</span>
+        <span class="badge badge-{% if ev.days == 0 %}today{% elif ev.days is not none and ev.days <= 7 %}soon{% else %}future{% endif %}">{% if ev.days is not none and ev.days > 1 %}{{ t('remaining_prefix') }} {{ ev.days }} {{ t('day_word') }}{% elif ev.days == 1 %}{{ t('tomorrow_event') }}{% elif ev.days == 0 %}{{ t('today_is_event') }}{% elif ev.days is not none and ev.days < 0 %}{{ t('ago_prefix') }} {{ ev.days * -1 }} {{ t('day_word') }}{% else %}{{ ev.days_label }}{% endif %}</span>
       </div>
       {% endfor %}
     {% else %}
-      <p class="muted">لا توجد أحداث قادمة. أضف حدثاً من صفحة <a href="{{ url_for('events') }}">الأحداث والتذكيرات</a>.</p>
+      <p class="muted">{{ t('no_upcoming') }}</p>
     {% endif %}
   </section>
 
   <section class="panel">
-    <h2>&#128176; آخر الحركات المالية</h2>
+    <h2>&#128176; {{ t('latest_transactions') }}</h2>
     {% if recent_tx %}
       {% for tx in recent_tx %}
       <div class="list-item">
@@ -59,20 +82,20 @@
           <div class="muted small">{{ tx.date }} &middot; {{ tx.category }}</div>
         </div>
         <span class="{% if tx.type == 'income' %}text-income{% else %}text-expense{% endif %}">
-          {% if tx.type == 'income' %}+{% else %}-{% endif %} {{ "%.2f"|format(tx.amount) }} دج
+          {% if tx.type == 'income' %}+{% else %}-{% endif %} {{ "%.2f"|format(tx.amount) }} {{ t('currency') }}
         </span>
       </div>
       {% endfor %}
     {% else %}
-      <p class="muted">لا توجد حركات بعد. أضف مصروفاً أو دخلاً من صفحة <a href="{{ url_for('finances') }}">المصاريف والمداخيل</a>.</p>
+      <p class="muted">{{ t('no_transactions_yet') }}</p>
     {% endif %}
   </section>
 </div>
 
 <div class="quick-actions">
-  <a class="action-card" href="{{ url_for('notes') }}"><span>&#128221;</span><strong>ملاحظة جديدة</strong><small>دوّن ملاحظاتك وعدّلها أو احذفها</small></a>
-  <a class="action-card" href="{{ url_for('finances') }}"><span>&#128176;</span><strong>تسجيل مصروف / دخل</strong><small>تتبع مالك اليومي ورصيد الشهر</small></a>
-  <a class="action-card" href="{{ url_for('events') }}"><span>&#128197;</span><strong>حدث مهم قادم</strong><small>اعرف كم يوماً تبقى حتى موعده</small></a>
-  <a class="action-card" href="{{ url_for('sync_page') }}"><span>&#128268;</span><strong>المزامنة الخارجية</strong><small>اربط قاعدة بياناتك عبر API</small></a>
+  <a class="action-card" href="{{ url_for('notes') }}"><span>&#128221;</span><strong>{{ t('notes') }}</strong><small>{{ t('notes_desc') }}</small></a>
+  <a class="action-card" href="{{ url_for('finances') }}"><span>&#128176;</span><strong>{{ t('finances') }}</strong><small>{{ t('finances_desc') }}</small></a>
+  <a class="action-card" href="{{ url_for('events') }}"><span>&#128197;</span><strong>{{ t('events') }}</strong><small>{{ t('events_desc') }}</small></a>
+  <a class="action-card" href="{{ url_for('sync_page') }}"><span>&#128268;</span><strong>{{ t('sync_api') }}</strong><small>{{ t('footer_text') }}</small></a>
 </div>
 {% endblock %}
