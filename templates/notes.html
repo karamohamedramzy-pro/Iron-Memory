@@ -13,7 +13,7 @@
     <h1>&#128221; {{ t('notes') }}</h1>
     <p class="muted">{{ t('notes_page_subtitle') }}</p>
   </div>
-  <form action="{{ url_for('notes') }}" method="get" class="search-form">
+  <form action="{{ url_for('services.notes') }}" method="get" class="search-form">
     <input type="text" name="q" value="{{ q }}" placeholder="{{ t('search_ph') }}" />
     <input type="submit" value="{{ t('search_btn') }}" class="btn btn-secondary" />
   </form>
@@ -21,7 +21,8 @@
 
 <section class="panel">
   <h2>{% if editing %}{{ t('edit_note') }}{% else %}{{ t('add_note') }}{% endif %}</h2>
-  <form action="{{ url_for('notes_save') }}" method="post">
+  <form action="{{ url_for('services.notes_save') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
     <div class="form-row">
       <div class="form-group grow">
@@ -40,7 +41,7 @@
     <textarea id="content" name="content" rows="4" placeholder="{{ t('content_ph') }}">{{ editing.content if editing else '' }}</textarea>
     <div class="form-actions">
       <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_btn_generic') }}{% endif %}" class="btn btn-primary" />
-      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('notes') }}">{{ t('cancel_edit') }}</a>{% endif %}
+      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('services.notes') }}">{{ t('cancel_edit') }}</a>{% endif %}
     </div>
   </form>
 </section>
@@ -55,12 +56,13 @@
           <button type="button" class="dots-btn" data-menu-toggle="note-menu-{{ note.id }}" title="{{ t('services') }}" aria-label="{{ t('services') }}">&#8942;</button>
           <div class="note-menu" id="note-menu-{{ note.id }}">
             {% if note.editable %}
-            <a class="menu-item" href="{{ url_for('notes', edit=note.id) }}">&#9999;&#65038; {{ t('menu_edit') }}</a>
+            <a class="menu-item" href="{{ url_for('services.notes', edit=note.id) }}">&#9999;&#65038; {{ t('menu_edit') }}</a>
             {% endif %}
             {% if note.access == 'owner' %}
             <button type="button" class="menu-item share-open" data-target="share-box-{{ note.id }}" data-permission="read">&#128279; {{ t('menu_share_read') }}</button>
             <button type="button" class="menu-item share-open" data-target="share-box-{{ note.id }}" data-permission="write">&#9999;&#65038; {{ t('menu_share_write') }}</button>
-            <form action="{{ url_for('notes_delete', note_id=note.id) }}" method="post" class="confirm-delete">
+            <form action="{{ url_for('services.notes_delete', note_id=note.id) }}" method="post" class="confirm-delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <button type="submit" class="menu-item menu-danger">&#128465; {{ t('menu_delete_note') }}</button>
             </form>
             {% elif note.access == 'read' %}
@@ -95,7 +97,8 @@
             <span>{{ share.shared_username }} <span class="muted" dir="ltr">({{ share.shared_phone }})</span>
               <span class="badge {% if share.permission == 'write' %}badge-share-write{% else %}badge-share-read{% endif %}">{% if share.permission == 'write' %}{{ t('menu_share_write') }}{% else %}{{ t('menu_share_read') }}{% endif %}</span>
             </span>
-            <form action="{{ url_for('notes_unshare', note_id=note.id, share_id=share.share_id) }}" method="post" class="inline-form confirm-unshare">
+            <form action="{{ url_for('services.notes_unshare', note_id=note.id, share_id=share.share_id) }}" method="post" class="inline-form confirm-unshare">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <input type="submit" value="{{ t('cancel_sharing') }}" class="btn btn-ghost-dark btn-small" />
             </form>
           </div>
@@ -105,7 +108,8 @@
 
         {% if note.access == 'owner' %}
         <div class="share-box" id="share-box-{{ note.id }}">
-          <form action="{{ url_for('notes_share', note_id=note.id) }}" method="post">
+          <form action="{{ url_for('services.notes_share', note_id=note.id) }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
             <label for="share-phone-{{ note.id }}">{{ t('share_phone_label') }} *</label>
             <input type="text" id="share-phone-{{ note.id }}" name="phone" required="required" placeholder="0551234567" dir="ltr" />
             <label for="share-permission-{{ note.id }}">{{ t('share_type_label') }}</label>
@@ -124,10 +128,11 @@
 
         <div class="item-actions">
           {% if note.editable %}
-          <a class="btn btn-secondary btn-small" href="{{ url_for('notes', edit=note.id) }}">{{ t('edit_btn') }}</a>
+          <a class="btn btn-secondary btn-small" href="{{ url_for('services.notes', edit=note.id) }}">{{ t('edit_btn') }}</a>
           {% endif %}
           {% if note.access == 'owner' %}
-          <form action="{{ url_for('notes_delete', note_id=note.id) }}" method="post" class="inline-form confirm-delete">
+          <form action="{{ url_for('services.notes_delete', note_id=note.id) }}" method="post" class="inline-form confirm-delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
             <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger btn-small" />
           </form>
           {% elif note.access == 'read' %}

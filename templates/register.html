@@ -5,7 +5,8 @@
   <div class="auth-icon">&#128221;</div>
   <h1>{{ t('register_title') }}</h1>
   <p class="muted">{{ t('register_subtitle') }}</p>
-  <form action="{{ url_for('register') }}" method="post">
+  <form action="{{ url_for('auth.register') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <label for="username">{{ t('username_label') }}</label>
     <input type="text" id="username" name="username" required="required" placeholder="{{ t('username_label') }}" />
     <label for="email">{{ t('email_label') }}</label>
@@ -19,6 +20,6 @@
     <input type="password" id="confirm_password" name="confirm_password" required="required" placeholder="{{ t('confirm_ph') }}" />
     <input type="submit" value="{{ t('register_btn') }}" class="btn btn-primary btn-full" />
   </form>
-  <p class="auth-link">{{ t('have_account') }} <a href="{{ url_for('login') }}">{{ t('login_btn') }}</a></p>
+  <p class="auth-link">{{ t('have_account') }} <a href="{{ url_for('auth.login') }}">{{ t('login_btn') }}</a></p>
 </div>
 {% endblock %}

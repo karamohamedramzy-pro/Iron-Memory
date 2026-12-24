@@ -24,7 +24,8 @@
 
 <section class="panel">
   <h2>{% if editing %}{{ t('edit_transaction') }}{% else %}{{ t('add_transaction') }}{% endif %}</h2>
-  <form action="{{ url_for('finances_save') }}" method="post">
+  <form action="{{ url_for('services.finances_save') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
     <div class="form-row">
       <div class="form-group">
@@ -59,7 +60,7 @@
     </div>
     <div class="form-actions">
       <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_movement_btn') }}{% endif %}" class="btn btn-primary" />
-      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('finances') }}">{{ t('cancel_edit') }}</a>{% endif %}
+      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('services.finances') }}">{{ t('cancel_edit') }}</a>{% endif %}
     </div>
   </form>
 </section>
@@ -68,9 +69,9 @@
   <div class="panel-head-row">
     <h2>{{ t('review_transactions') }} ({{ transactions|length }})</h2>
     <div class="filter-links">
-      <a href="{{ url_for('finances', type='all') }}" class="{% if type_filter == 'all' %}active{% endif %}">{{ t('filter_all') }}</a>
-      <a href="{{ url_for('finances', type='income') }}" class="{% if type_filter == 'income' %}active{% endif %}">{{ t('filter_income') }}</a>
-      <a href="{{ url_for('finances', type='expense') }}" class="{% if type_filter == 'expense' %}active{% endif %}">{{ t('filter_expenses') }}</a>
+      <a href="{{ url_for('services.finances', type='all') }}" class="{% if type_filter == 'all' %}active{% endif %}">{{ t('filter_all') }}</a>
+      <a href="{{ url_for('services.finances', type='income') }}" class="{% if type_filter == 'income' %}active{% endif %}">{{ t('filter_income') }}</a>
+      <a href="{{ url_for('services.finances', type='expense') }}" class="{% if type_filter == 'expense' %}active{% endif %}">{{ t('filter_expenses') }}</a>
     </div>
   </div>
   {% if transactions %}
@@ -90,8 +91,9 @@
         <td class="muted">{{ tx.note or '' }}</td>
         <td>
           <span class="item-actions nowrap">
-            <a class="btn btn-secondary btn-small" href="{{ url_for('finances', edit=tx.id) }}">{{ t('edit_btn') }}</a>
-            <form action="{{ url_for('finances_delete', tx_id=tx.id) }}" method="post" class="inline-form confirm-delete">
+            <a class="btn btn-secondary btn-small" href="{{ url_for('services.finances', edit=tx.id) }}">{{ t('edit_btn') }}</a>
+            <form action="{{ url_for('services.finances_delete', tx_id=tx.id) }}" method="post" class="inline-form confirm-delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger btn-small" />
             </form>
           </span>

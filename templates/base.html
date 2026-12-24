@@ -5,43 +5,47 @@
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>{% block title %}{{ t('app_name') }}{% endblock %}</title>
-<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/style.css') }}" />
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/base.css') }}" />
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/components.css') }}" />
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/hero.css') }}" />
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/services.css') }}" />
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/responsive.css') }}" />
 </head>
 <body>
 <div class="topbar">
   <div class="container topbar-inner">
-    <a class="brand" href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}">
+    <a class="brand" href="{{ url_for('root.dashboard') if session.get('user_id') else url_for('auth.login') }}">
       <span class="brand-icon">&#9881;</span>
       <span>{{ t('app_name') }}</span>
     </a>
     {% if session.get('user_id') %}
     <div class="nav-wrap">
       <nav class="main-nav">
-        <a href="{{ url_for('dashboard') }}">{{ t('home') }}</a>
-        <a href="{{ url_for('services') }}">{{ t('services') }}</a>
-        <a href="{{ url_for('sync_page') }}">{{ t('sync_api') }}</a>
-        <a href="{{ url_for('about') }}">{{ t('about') }}</a>
+        <a href="{{ url_for('root.dashboard') }}">{{ t('home') }}</a>
+        <a href="{{ url_for('root.services') }}">{{ t('services') }}</a>
+        <a href="{{ url_for('sync.sync_page') }}">{{ t('sync_api') }}</a>
+        <a href="{{ url_for('root.about') }}">{{ t('about') }}</a>
       </nav>
       <span class="lang-switch">
-        <a href="{{ url_for('set_language', lang='ar', next=request.path) }}" class="{% if current_lang == 'ar' %}active{% endif %}">العربية</a>
-        <a href="{{ url_for('set_language', lang='en', next=request.path) }}" class="{% if current_lang == 'en' %}active{% endif %}">EN</a>
-        <a href="{{ url_for('set_language', lang='fr', next=request.path) }}" class="{% if current_lang == 'fr' %}active{% endif %}">FR</a>
+        <a href="{{ url_for('i18n.set_language', lang='ar', next=request.path) }}" class="{% if current_lang == 'ar' %}active{% endif %}">العربية</a>
+        <a href="{{ url_for('i18n.set_language', lang='en', next=request.path) }}" class="{% if current_lang == 'en' %}active{% endif %}">EN</a>
+        <a href="{{ url_for('i18n.set_language', lang='fr', next=request.path) }}" class="{% if current_lang == 'fr' %}active{% endif %}">FR</a>
       </span>
       <span class="user-chip">{{ session.get('username', '') }}</span>
-      <a class="btn btn-ghost btn-small" href="{{ url_for('logout') }}">{{ t('logout') }}</a>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('auth.logout') }}">{{ t('logout') }}</a>
     </div>
     {% else %}
     <div class="nav-wrap">
       <nav class="main-nav">
-        <a href="{{ url_for('about') }}">{{ t('about') }}</a>
+        <a href="{{ url_for('root.about') }}">{{ t('about') }}</a>
       </nav>
       <span class="lang-switch">
-        <a href="{{ url_for('set_language', lang='ar', next=request.path) }}" class="{% if current_lang == 'ar' %}active{% endif %}">العربية</a>
-        <a href="{{ url_for('set_language', lang='en', next=request.path) }}" class="{% if current_lang == 'en' %}active{% endif %}">EN</a>
-        <a href="{{ url_for('set_language', lang='fr', next=request.path) }}" class="{% if current_lang == 'fr' %}active{% endif %}">FR</a>
+        <a href="{{ url_for('i18n.set_language', lang='ar', next=request.path) }}" class="{% if current_lang == 'ar' %}active{% endif %}">العربية</a>
+        <a href="{{ url_for('i18n.set_language', lang='en', next=request.path) }}" class="{% if current_lang == 'en' %}active{% endif %}">EN</a>
+        <a href="{{ url_for('i18n.set_language', lang='fr', next=request.path) }}" class="{% if current_lang == 'fr' %}active{% endif %}">FR</a>
       </span>
-      <a class="btn btn-ghost btn-small" href="{{ url_for('login') }}">{{ t('login_btn') }}</a>
-      <a class="btn btn-accent btn-small" href="{{ url_for('register') }}">{{ t('register_btn') }}</a>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('auth.login') }}">{{ t('login_btn') }}</a>
+      <a class="btn btn-accent btn-small" href="{{ url_for('auth.register') }}">{{ t('register_btn') }}</a>
     </div>
     {% endif %}
   </div>
@@ -67,6 +71,10 @@
   </div>
 </footer>
 
-<script type="text/javascript" src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/confirm.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/notes.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/clock.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/hero.js') }}"></script>
 </body>
 </html>

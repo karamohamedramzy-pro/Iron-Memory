@@ -1,0 +1,42 @@
+/* --- التجاوب مع الحاسوب واللوحي والهاتف --- */
+@media (max-width: 1024px) {
+  .container { padding-left: 14px; padding-right: 14px; }
+  .services-sidebar { min-width: 190px; }
+  .stat-value { font-size: 23px; }
+}
+@media (max-width: 850px) {
+  .two-cols { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  .topbar-inner { flex-direction: column; align-items: stretch; text-align: center; }
+  .brand { justify-content: center; }
+  .nav-wrap { justify-content: center; }
+  .main-nav { justify-content: center; }
+  .cards-grid { grid-template-columns: 1fr; }
+  .quick-actions { grid-template-columns: 1fr; }
+  .form-row { flex-direction: column; }
+  .form-group, .form-group.grow { min-width: 0; width: 100%; }
+  .search-form { width: 100%; }
+  .search-form input[type="text"] { flex: 1; width: auto; }
+  .page-head h1 { font-size: 24px; }
+  .services-layout { flex-direction: column; }
+  .services-sidebar {
+    width: 100%; flex: none; min-width: 0; height: auto; min-height: 0;
+    position: static;
+  }
+  .services-layout.closed .services-main { width: 100%; }
+  .services-main { width: 100%; padding: 16px 14px; }
+  .auth-box { margin: 22px auto; padding: 24px 18px; }
+  .panel { padding: 16px; }
+  .item-actions { flex-wrap: wrap; }
+  .hero-buttons .btn { flex: 1 1 160px; }
+}
+@media (max-width: 480px) {
+  .stat-value { font-size: 21px; }
+  .hero-clock { letter-spacing: 1px; }
+  .hero-buttons .btn { width: 100%; flex: none; }
+  .note-menu { min-width: 185px; }
+  .filter-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .data-table { font-size: 13px; }
+  .data-table th, .data-table td { padding: 8px 6px; }
+}

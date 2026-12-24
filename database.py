@@ -1,0 +1,169 @@
+# -*- coding: utf-8 -*-
+"""طبقة قاعدة البيانات المحلية SQLite: الاتصال، إنشاء الجداول، الترحيل، وبذر الحساب التجريبي.
+هذه هي الطبقة الوحيدة التي تعرف تفاصيل التخزين؛ بقية الوحدات تستعملها عبر دوالها."""
+
+import os
+import secrets
+import sqlite3
+from datetime import date, timedelta
+
+from flask import current_app, has_app_context
+from werkzeug.security import generate_password_hash
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_DATABASE = os.path.join(BASE_DIR, "data.db")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT UNIQUE NOT NULL,
+    email         TEXT UNIQUE NOT NULL,
+    phone         TEXT,
+    password_hash TEXT NOT NULL,
+    api_token     TEXT,
+    created_at    TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      TEXT NOT NULL,
+    content    TEXT,
+    category   TEXT DEFAULT 'عام',
+    pinned     INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS note_shares (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    note_id           INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    owner_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    shared_with_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    permission        TEXT NOT NULL DEFAULT 'read'
+                      CHECK (permission IN ('read', 'write')),
+    created_at        TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (note_id, shared_with_id)
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type        TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+    title       TEXT NOT NULL,
+    amount      REAL NOT NULL,
+    category    TEXT DEFAULT 'عام',
+    date        TEXT NOT NULL,
+    note        TEXT,
+    created_at  TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title          TEXT NOT NULL,
+    description    TEXT,
+    event_date     TEXT NOT NULL,
+    category       TEXT DEFAULT 'عام',
+    remind_before  INTEGER DEFAULT 0,
+    created_at     TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sync_settings (
+    user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    api_base_url TEXT DEFAULT '',
+    api_endpoint TEXT DEFAULT '',
+    api_key      TEXT DEFAULT '',
+    enabled      INTEGER DEFAULT 0,
+    last_sync_at TEXT,
+    last_status  TEXT DEFAULT ''
+);
+"""
+
+
+def resolve_db_path(db_path=None):
+    if db_path:
+        return db_path
+    if has_app_context():
+        return current_app.config.get("DATABASE", DEFAULT_DATABASE)
+    return DEFAULT_DATABASE
+
+
+def get_db(db_path=None):
+    """فتح اتصال بقاعدة البيانات مع صفوف على شكل قواميس."""
+    conn = sqlite3.connect(resolve_db_path(db_path))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def _migrate(conn):
+    """ترحيل قواعد قديمة: إضافة عمود الهاتف وفهرس تفرده إن غابا."""
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+    if "phone" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN phone TEXT")
+    try:
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone "
+            "ON users(phone) WHERE phone IS NOT NULL"
+        )
+    except sqlite3.Error:
+        pass
+    conn.execute(
+        "UPDATE users SET phone='0550000000' "
+        "WHERE username='demo' AND (phone IS NULL OR phone='')"
+    )
+
+
+def _seed_demo(conn):
+    """إنشاء الحساب التجريبي demo/123456 مع بيانات توضيحية أول مرة فقط."""
+    count = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+    if count:
+        return
+    token = secrets.token_hex(16)
+    cur = conn.execute(
+        "INSERT INTO users (username, email, phone, password_hash, api_token) "
+        "VALUES (?, ?, ?, ?, ?)",
+        ("demo", "demo@ironmemory.local", "0550000000",
+         generate_password_hash("123456"), token),
+    )
+    uid = cur.lastrowid
+    today = date.today().isoformat()
+    conn.execute(
+        "INSERT INTO notes (user_id, title, content, category, pinned) VALUES (?,?,?,?,?)",
+        (uid, "مرحباً بك في الذاكرة الحديدية",
+         "هنا يمكنك تدوين ملاحظاتك المهمة، تتبع مصاريفك ومداخيلك اليومية، "
+         "ومعرفة كم يوماً تبقى حتى أحداثك المهمة.",
+         "ترحيب", 1),
+    )
+    conn.execute(
+        "INSERT INTO transactions (user_id, type, title, amount, category, date, note) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (uid, "income", "راتب شهري", 80000, "راتب", today, "دخل هذا الشهر"),
+    )
+    conn.execute(
+        "INSERT INTO transactions (user_id, type, title, amount, category, date, note) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (uid, "expense", "مواد غذائية", 4500, "طعام", today, "تسوق أسبوعي"),
+    )
+    soon = (date.today() + timedelta(days=12)).isoformat()
+    conn.execute(
+        "INSERT INTO events (user_id, title, description, event_date, category, remind_before) "
+        "VALUES (?,?,?,?,?,?)",
+        (uid, "موعد مهم - مثال",
+         "غيّر هذا التاريخ من صفحة الأحداث وسترى العد التنازلي يتحدث تلقائياً.",
+         soon, "شخصي", 2),
+    )
+    conn.execute("INSERT INTO sync_settings (user_id) VALUES (?)", (uid,))
+
+
+def init_db(db_path=None):
+    """إنشاء الجداول والترحيل والبذر. آمنة للتكرار عند كل بدء تشغيل."""
+    conn = get_db(db_path)
+    try:
+        conn.executescript(SCHEMA)
+        _migrate(conn)
+        _seed_demo(conn)
+        conn.commit()
+    finally:
+        conn.close()

@@ -1,0 +1,48 @@
+# -*- coding: utf-8 -*-
+"""مصنع التطبيق (Application Factory): يبني تطبيق Flask ويسجل كل الوحدات المنفصلة.
+لا يحتوي منطق صفحات: مهمته التجميع فقط (Config + DB + i18n + Security + Blueprints)."""
+
+from flask import Flask
+
+from api import bp as api_bp
+from auth import bp as auth_bp
+from config import Config
+from database import init_db
+from errors import register_error_handlers
+from i18n import register_i18n
+from root import bp as root_bp
+from security import register_security
+from services import bp as services_bp
+from sync import bp as sync_bp
+
+
+def create_app(test_config=None):
+    app = Flask(__name__)
+    app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
+    try:
+        app.json.ensure_ascii = False
+    except Exception:
+        pass
+
+    # قاعدة البيانات المحلية: إنشاء الجداول والترحيل والبذر
+    init_db(app.config["DATABASE"])
+
+    # الترجمة واللغة
+    register_i18n(app)
+
+    # الأمان: CSRF وترويسات الحماية
+    register_security(app)
+
+    # معالجات الأخطاء المركزية
+    register_error_handlers(app)
+
+    # الصفحات مقسمة حسب المهمة
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(root_bp)
+    app.register_blueprint(services_bp)
+    app.register_blueprint(sync_bp)
+    app.register_blueprint(api_bp)
+
+    return app

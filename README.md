@@ -102,3 +102,27 @@ iron-memory/
 - `transactions` — الحركات المالية (`income` / `expense`، مبلغ، تصنيف، تاريخ).
 - `events` — الأحداث (عنوان، وصف، تاريخ، تذكير قبل كم يوم).
 - `sync_settings` — إعدادات المزامنة الخارجية وآخر حالة اتصال.
+
+
+## بنية الكود (Clean Code)
+
+الكود منظم في وحدات صغيرة، لكل ملف مسؤولية واحدة:
+
+| الملف | المسؤولية |
+|---|---|
+| `app.py` | نقطة الدخول فقط — يشغّل التطبيق |
+| `factory.py` | بناء التطبيق (`create_app`) |
+| `config.py` | الإعدادات من متغيرات البيئة |
+| `database.py` | طبقة SQLite (المخطط والاتصال والهجرة) |
+| `utils.py` | دوال مساعدة نقية (الهواتف، العد التنازلي) |
+| `i18n.py` + `locales/*.json` | الترجمة ar/en/fr من ملفات JSON خارجية |
+| `security.py` | حماية CSRF + ترويسات الأمان |
+| `errors.py` | صفحات الأخطاء 403/404/500 |
+| `service.py` / `sync_service.py` | منطق الأعمال والمزامنة الخارجية |
+| `auth.py` / `root.py` / `services.py` / `sync.py` / `api.py` | متحكمات الصفحات (Blueprints) رقيقة |
+
+الواجهة الأمامية مقسمة أيضاً حسب المهمة: `static/js/`
+(`confirm`, `notes`, `sidebar`, `clock`, `hero`) و`static/css/`
+(`base`, `components`, `hero`, `services`, `responsive`).
+
+الاختبارات: `python3 -m unittest discover -s tests -v` (10 اختبارات).

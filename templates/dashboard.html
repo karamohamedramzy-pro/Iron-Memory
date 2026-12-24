@@ -17,8 +17,8 @@
     </div>
     <div class="hero-buttons">
       <button type="button" class="btn btn-accent" id="heroChangeBtn">&#128260; {{ t('change_background') }}</button>
-      <button type="button" class="btn btn-ghost" id="heroVideoBtn">&#9654; {{ t('video_background') }}</button>
-      <a class="btn btn-primary" href="{{ url_for('services') }}">{{ t('go_services') }}</a>
+      <button type="button" class="btn btn-ghost" id="heroVideoBtn" data-video-label="{{ t('video_background') }}" data-stop-label="{{ t('stop_video') }}">&#9654; {{ t('video_background') }}</button>
+      <a class="btn btn-primary" href="{{ url_for('root.services') }}">{{ t('go_services') }}</a>
     </div>
     <div class="hero-indicators" id="heroIndicators"></div>
   </div>
@@ -45,12 +45,12 @@
   <div class="stat-card">
     <div class="stat-label">{{ t('notes_count_card') }}</div>
     <div class="stat-value">{{ stats.notes_count }}</div>
-    <div class="stat-sub"><a href="{{ url_for('notes') }}">{{ t('view_notes') }} &larr;</a></div>
+    <div class="stat-sub"><a href="{{ url_for('services.notes') }}">{{ t('view_notes') }} &larr;</a></div>
   </div>
   <div class="stat-card">
     <div class="stat-label">{{ t('events_count_card') }}</div>
     <div class="stat-value">{{ stats.events_count }}</div>
-    <div class="stat-sub"><a href="{{ url_for('events') }}">{{ t('view_countdown') }} &larr;</a></div>
+    <div class="stat-sub"><a href="{{ url_for('services.events') }}">{{ t('view_countdown') }} &larr;</a></div>
   </div>
 </div>
 
@@ -93,9 +93,9 @@
 </div>
 
 <div class="quick-actions">
-  <a class="action-card" href="{{ url_for('notes') }}"><span>&#128221;</span><strong>{{ t('notes') }}</strong><small>{{ t('notes_desc') }}</small></a>
-  <a class="action-card" href="{{ url_for('finances') }}"><span>&#128176;</span><strong>{{ t('finances') }}</strong><small>{{ t('finances_desc') }}</small></a>
-  <a class="action-card" href="{{ url_for('events') }}"><span>&#128197;</span><strong>{{ t('events') }}</strong><small>{{ t('events_desc') }}</small></a>
-  <a class="action-card" href="{{ url_for('sync_page') }}"><span>&#128268;</span><strong>{{ t('sync_api') }}</strong><small>{{ t('footer_text') }}</small></a>
+  <a class="action-card" href="{{ url_for('services.notes') }}"><span>&#128221;</span><strong>{{ t('notes') }}</strong><small>{{ t('notes_desc') }}</small></a>
+  <a class="action-card" href="{{ url_for('services.finances') }}"><span>&#128176;</span><strong>{{ t('finances') }}</strong><small>{{ t('finances_desc') }}</small></a>
+  <a class="action-card" href="{{ url_for('services.events') }}"><span>&#128197;</span><strong>{{ t('events') }}</strong><small>{{ t('events_desc') }}</small></a>
+  <a class="action-card" href="{{ url_for('sync.sync_page') }}"><span>&#128268;</span><strong>{{ t('sync_api') }}</strong><small>{{ t('footer_text') }}</small></a>
 </div>
 {% endblock %}

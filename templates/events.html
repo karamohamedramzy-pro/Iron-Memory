@@ -17,7 +17,8 @@
 
 <section class="panel">
   <h2>{% if editing %}{{ t('edit_event') }}{% else %}{{ t('add_event') }}{% endif %}</h2>
-  <form action="{{ url_for('events_save') }}" method="post">
+  <form action="{{ url_for('services.events_save') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
     <div class="form-row">
       <div class="form-group grow">
@@ -41,7 +42,7 @@
     <textarea id="description" name="description" rows="3" placeholder="{{ t('description_ph') }}">{{ editing.description if editing else '' }}</textarea>
     <div class="form-actions">
       <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_event_btn') }}{% endif %}" class="btn btn-primary" />
-      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('events') }}">{{ t('cancel_edit') }}</a>{% endif %}
+      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('services.events') }}">{{ t('cancel_edit') }}</a>{% endif %}
     </div>
   </form>
 </section>
@@ -65,8 +66,9 @@
           {% if ev.remind_before %} &middot; {{ t('remind_before_text') }} {{ ev.remind_before }} {{ t('day_word') }}{% endif %}
         </div>
         <div class="item-actions">
-          <a class="btn btn-secondary btn-small" href="{{ url_for('events', edit=ev.id) }}">{{ t('edit_btn') }}</a>
-          <form action="{{ url_for('events_delete', event_id=ev.id) }}" method="post" class="inline-form confirm-delete">
+          <a class="btn btn-secondary btn-small" href="{{ url_for('services.events', edit=ev.id) }}">{{ t('edit_btn') }}</a>
+          <form action="{{ url_for('services.events_delete', event_id=ev.id) }}" method="post" class="inline-form confirm-delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
             <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger btn-small" />
           </form>
         </div>
