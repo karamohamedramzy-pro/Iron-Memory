@@ -63,6 +63,7 @@ def get_dashboard_stats(user_id):
                 "WHERE user_id=? AND type='expense' AND substr(date,1,7)=?",
                 (user_id, month_prefix)),
             "events_count": total("SELECT COUNT(*) FROM events WHERE user_id=?", (user_id,)),
+            "members_count": total("SELECT COUNT(*) FROM members WHERE user_id=?", (user_id,)),
         }
         stats["balance"] = stats["month_income"] - stats["month_expense"]
         stats["today_balance"] = stats["today_income"] - stats["today_expense"]
@@ -615,5 +616,50 @@ def record_visit(user_id, member_id):
             (member_id, user_id, date.today().isoformat()))
         conn.commit()
         return True, "تم تسجيل حضور العضو اليوم."
+    finally:
+        conn.close()
+
+
+def get_latest_notes(user_id, limit=3):
+    """أحدث الملاحظات للعرض في ملخص صفحة الخدمات:
+    المثبتة أولاً ثم الأحدث تعديلاً، مع إمكانية القراءة لمن له الحق."""
+    conn = get_db()
+    try:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT n.*, s.permission AS shared_permission, u.username AS owner_username "
+            "FROM notes n "
+            "LEFT JOIN note_shares s ON s.note_id=n.id AND s.shared_with_id=? "
+            "LEFT JOIN users u ON u.id=n.user_id "
+            "WHERE (n.user_id=? OR s.id IS NOT NULL) "
+            "ORDER BY n.pinned DESC, n.updated_at DESC LIMIT ?",
+            (user_id, user_id, limit))]
+        for note in rows:
+            if note["user_id"] == user_id:
+                note["access"] = "owner"
+            else:
+                note["access"] = note.get("shared_permission") or "read"
+            note["shared_with_me"] = note["user_id"] != user_id
+            note["editable"] = note["access"] in ("owner", "write")
+            note["content_html"] = render_markdown(note.get("content"))
+        return rows
+    finally:
+        conn.close()
+
+
+def get_note_view(user_id, note_id):
+    """ملاحظة كاملة لصفحة القراءة مع صلاحية الوصول، أو (None, رسالة)."""
+    conn = get_db()
+    try:
+        note_obj, access = get_note_access(conn, note_id, user_id)
+        if not note_obj or access is None:
+            return None, "لا يمكنك الوصول إلى هذه الملاحظة."
+        owner = conn.execute("SELECT username FROM users WHERE id=?",
+                             (note_obj["user_id"],)).fetchone()
+        note_obj["owner_username"] = owner["username"] if owner else ""
+        note_obj["access"] = access
+        note_obj["shared_with_me"] = note_obj["user_id"] != user_id
+        note_obj["editable"] = access in ("owner", "write")
+        note_obj["content_html"] = render_markdown(note_obj.get("content"))
+        return note_obj, None
     finally:
         conn.close()

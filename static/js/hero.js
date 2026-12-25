@@ -58,28 +58,6 @@
     });
   }
 
-  var fsBtn = document.getElementById('heroFullscreenBtn');
-  if (fsBtn) {
-    var fullLabel = fsBtn.getAttribute('data-full-label') || 'Fullscreen';
-    var stopFullLabel = fsBtn.getAttribute('data-stop-full-label') || 'Exit Fullscreen';
-    function syncFsLabel() {
-      var isFull = !!document.fullscreenElement;
-      fsBtn.innerHTML = (isFull ? '&#9974; ' + stopFullLabel : '&#9974; ' + fullLabel);
-    }
-    fsBtn.addEventListener('click', function () {
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(function () { /* تجاهل */ });
-      } else {
-        var target = document.documentElement;
-        if (target.requestFullscreen) {
-          target.requestFullscreen().catch(function () { /* بعض المتصفحات ترفض دون تفاعل */ });
-        }
-      }
-    });
-    document.addEventListener('fullscreenchange', syncFsLabel);
-    syncFsLabel();
-  }
-
   if (video && videoBtn) {
     var videoLabel = videoBtn.getAttribute('data-video-label') || 'Background Video';
     var stopLabel = videoBtn.getAttribute('data-stop-label') || 'Stop Video';

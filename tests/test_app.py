@@ -2,6 +2,7 @@
 """اختبارات تلقائية للذاكرة الحديدية — تشغيل: python -m unittest discover -s tests -v
 تعتمد قاعدة بيانات SQLite مؤقتة معزولة لكل اختبار (لا تمس data.db الحقيقية)."""
 
+import io
 import re
 import sqlite3
 import tempfile
@@ -262,6 +263,94 @@ class IronMemoryTestCase(unittest.TestCase):
         mongo = self.client.get("/sync/schema/schema.mongodb.js").get_data(as_text=True)
         self.assertIn('db.createCollection("members"', mongo)
         self.assertEqual(self.client.get("/sync/schema/evil.txt").status_code, 404)
+
+    # --- الشاشة الثانية: رفع صور/فيديو، ترتيب، تفعيل، حذف ---
+    def test_display_second_screen_flow(self):
+        import io as _io
+        self.login(self.client, "demo", "123456")
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+        mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 128
+
+        def upload(name, data, mime):
+            token = self.csrf(self.client, "/")
+            return self.client.post("/display/upload", data={
+                "csrf_token": token,
+                "file": (_io.BytesIO(data), name, mime),
+            }, content_type="multipart/form-data", follow_redirects=True)
+
+        try:
+            upload("تمرين1.png", png, "image/png")
+            payload = self.client.get("/display/data").get_json()
+            self.assertEqual(payload["mode"], "images")
+            self.assertEqual(payload["seconds"], 10)
+            self.assertEqual(len(payload["images"]), 1)
+            self.assertTrue(payload["images"][0]["url"].endswith(".png"))
+            first_image_id = payload["images"][0]["id"]
+
+            upload("صورة2.png", png, "image/png")
+            payload = self.client.get("/display/data").get_json()
+            self.assertEqual(len(payload["images"]), 2)
+            second_image_id = payload["images"][1]["id"]
+
+            # تقديم الصورة الثانية في الترتيب
+            token = self.csrf(self.client, "/")
+            self.client.post(f"/display/media/{second_image_id}/move",
+                             data={"direction": "up", "csrf_token": token},
+                             follow_redirects=True)
+            payload = self.client.get("/display/data").get_json()
+            self.assertEqual(payload["images"][0]["id"], second_image_id)
+
+            # رفع فيديو وتفعيله ووضع العرض = فيديو
+            upload("تدريب.mp4", mp4, "video/mp4")
+            payload = self.client.get("/display/data").get_json()
+            self.assertIsNotNone(payload["video"])
+            self.assertTrue(payload["video"]["url"].endswith(".mp4"))
+            token = self.csrf(self.client, "/")
+            self.client.post(f"/display/video/{payload['video']['id']}/activate",
+                             data={"csrf_token": token}, follow_redirects=True)
+            payload = self.client.get("/display/data").get_json()
+            self.assertEqual(payload["mode"], "video")
+
+            # حذف الصورة الأولى (الآن الثانية في الترتيب)
+            token = self.csrf(self.client, "/")
+            self.client.post(f"/display/media/{first_image_id}/delete",
+                             data={"csrf_token": token}, follow_redirects=True)
+            payload = self.client.get("/display/data").get_json()
+            self.assertEqual(len(payload["images"]), 1)
+        finally:
+            # تنظيف: حذف كل الوسائط المرفوعة في الاختبار (ملفات وقاعدة) من الخادم الحقيقي
+            payload = self.client.get("/display/data").get_json()
+            ids = [i["id"] for i in payload.get("images", [])]
+            if payload.get("video"):
+                ids.append(payload["video"]["id"])
+            for mid in ids:
+                token = self.csrf(self.client, "/")
+                self.client.post(f"/display/media/{mid}/delete",
+                                 data={"csrf_token": token}, follow_redirects=True)
+
+    # --- قراءة الملاحظة كاملة + ملخص صفحة الخدمات ---
+    def test_note_view_and_services_summary(self):
+        self.login(self.client, "demo", "123456")
+        token = self.csrf(self.client, "/notes/new")
+        self.client.post("/notes/save", data={
+            "title": "ملاحظة للقراءة الكاملة", "content": "هذا هو المحتوى **الكامل** هنا",
+            "category": "gym", "csrf_token": token,
+        }, follow_redirects=True)
+        note_id = self.db(
+            "SELECT id FROM notes WHERE title='ملاحظة للقراءة الكاملة'")[0][0]
+
+        view = self.client.get(f"/notes/{note_id}").get_data(as_text=True)
+        self.assertIn("هذا هو المحتوى", view)
+        self.assertIn("<strong>الكامل</strong>", view)
+
+        listing = self.client.get("/notes").get_data(as_text=True)
+        self.assertIn("قراءة الملاحظة كاملة", listing)
+        self.assertIn("note-clamp", listing)
+
+        services = self.client.get("/services").get_data(as_text=True)
+        self.assertIn("أحدث الملاحظات", services)
+        self.assertIn("ملاحظة للقراءة الكاملة", services)
+        self.assertIn("الأعضاء", services)
 
 
 if __name__ == "__main__":

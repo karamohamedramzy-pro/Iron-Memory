@@ -16,7 +16,7 @@
     <div class="hero-buttons">
       <button type="button" class="btn btn-accent" id="heroChangeBtn">&#128260; {{ t('change_background') }}</button>
       <button type="button" class="btn btn-ghost" id="heroVideoBtn" data-video-label="{{ t('video_background') }}" data-stop-label="{{ t('stop_video') }}">&#9654; {{ t('video_background') }}</button>
-      <button type="button" class="btn btn-ghost" id="heroFullscreenBtn" data-full-label="{{ t('fullscreen_btn') }}" data-stop-full-label="{{ t('exit_fullscreen_btn') }}">&#9974; {{ t('fullscreen_btn') }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('display.display_page') }}" target="_blank" rel="noopener">&#128250; {{ t('open_second_screen') }}</a>
       <a class="btn btn-primary" href="{{ url_for('root.services') }}">{{ t('go_services') }}</a>
     </div>
     <div class="hero-indicators" id="heroIndicators"></div>
@@ -29,6 +29,82 @@
     <p class="muted">{{ t('home_subtitle') }}</p>
   </div>
 </div>
+
+<section class="panel second-screen-panel" id="second-screen">
+  <div class="panel-head-row">
+    <h2>&#128250; {{ t('second_screen_panel_title') }}</h2>
+    <a class="btn btn-primary" href="{{ url_for('display.display_page') }}" target="_blank" rel="noopener">&#128421; {{ t('open_second_screen') }}</a>
+  </div>
+  <p class="muted">{{ t('second_screen_desc') }}</p>
+
+  <form action="{{ url_for('display.display_mode') }}" method="post" class="inline-form mode-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button type="submit" name="mode" value="images" class="btn btn-small {% if display_settings.mode == 'images' %}btn-accent{% else %}btn-secondary{% endif %}">&#128444; {{ t('display_mode_images') }}</button>
+    <button type="submit" name="mode" value="video" class="btn btn-small {% if display_settings.mode == 'video' %}btn-accent{% else %}btn-secondary{% endif %}">&#127568; {{ t('display_mode_video') }}</button>
+  </form>
+
+  <form action="{{ url_for('display.display_upload') }}" method="post" enctype="multipart/form-data" class="upload-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <label for="mediaFile">{{ t('upload_media_hint') }}</label>
+    <input type="file" id="mediaFile" name="file" multiple="multiple" accept="image/*,video/*" />
+    <input type="submit" value="&#11014; {{ t('upload_media_btn') }}" class="btn btn-accent" />
+  </form>
+
+  <h3>{{ t('uploaded_images') }}</h3>
+  {% if media_images %}
+  <div class="media-grid">
+    {% for m in media_images %}
+    <div class="media-item">
+      <img src="{{ url_for('static', filename='uploads/images/' ~ m.filename) }}" alt="{{ m.original_name }}" />
+      <span class="media-name">{{ loop.index }}. {{ m.original_name }}</span>
+      <span class="media-controls">
+        <form action="{{ url_for('display.display_media_move', media_id=m.id) }}" method="post" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="direction" value="up" />
+          <button type="submit" class="btn btn-ghost-dark btn-small" title="{{ t('move_up') }}">&#9650;</button>
+        </form>
+        <form action="{{ url_for('display.display_media_move', media_id=m.id) }}" method="post" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="direction" value="down" />
+          <button type="submit" class="btn btn-ghost-dark btn-small" title="{{ t('move_down') }}">&#9660;</button>
+        </form>
+        <form action="{{ url_for('display.display_media_delete', media_id=m.id) }}" method="post" class="inline-form confirm-delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-danger btn-small">&#128465;</button>
+        </form>
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">{{ t('no_images_uploaded') }}</p>
+  {% endif %}
+
+  <h3>{{ t('uploaded_videos') }}</h3>
+  {% if media_videos %}
+  <div class="media-list">
+    {% for m in media_videos %}
+    <div class="media-row">
+      <span class="media-row-name">&#127568; {{ m.original_name }}</span>
+      {% if display_settings.active_video_id == m.id %}
+      <span class="badge badge-income">{{ t('now_on_screen') }}</span>
+      {% else %}
+      <form action="{{ url_for('display.display_activate_video', media_id=m.id) }}" method="post" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="submit" value="{{ t('make_display_video') }}" class="btn btn-secondary btn-small" />
+      </form>
+      {% endif %}
+      <form action="{{ url_for('display.display_media_delete', media_id=m.id) }}" method="post" class="inline-form confirm-delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-danger btn-small">&#128465;</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">{{ t('no_videos_uploaded') }}</p>
+  {% endif %}
+</section>
 
 <div class="cards-grid">
   <div class="stat-card">

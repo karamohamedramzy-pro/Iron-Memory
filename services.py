@@ -62,6 +62,18 @@ def note_edit(note_id):
                            note_categories=service.NOTE_CATEGORIES)
 
 
+@bp.route("/notes/<int:note_id>")
+@login_required
+def note_view(note_id):
+    """صفحة قراءة الملاحظة كاملة (ديناميكية) بكل محتواها المنسق."""
+    note_obj, err = service.get_note_view(session["user_id"], note_id)
+    if err:
+        flash(err, "error")
+        return redirect(url_for("services.notes"))
+    return render_template("note_view.html", note=note_obj,
+                           note_categories=service.NOTE_CATEGORIES)
+
+
 @bp.route("/notes/save", methods=["POST"])
 @login_required
 def notes_save():

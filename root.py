@@ -5,6 +5,7 @@ from datetime import date
 
 from flask import Blueprint, render_template, session
 
+import media_service
 import service
 from auth import login_required
 
@@ -14,15 +15,24 @@ bp = Blueprint("root", __name__)
 @bp.route("/")
 @login_required
 def dashboard():
-    stats, upcoming, recent_tx = service.get_dashboard_stats(session["user_id"])
+    uid = session["user_id"]
+    stats, upcoming, recent_tx = service.get_dashboard_stats(uid)
+    images, videos = media_service.list_media(uid)
     return render_template("dashboard.html", stats=stats, upcoming=upcoming,
-                           recent_tx=recent_tx, today=date.today())
+                           recent_tx=recent_tx, today=date.today(),
+                           media_images=images, media_videos=videos,
+                           display_settings=media_service.get_display_settings(uid))
 
 
 @bp.route("/services")
 @login_required
 def services():
-    return render_template("services.html")
+    uid = session["user_id"]
+    stats, upcoming, recent_tx = service.get_dashboard_stats(uid)
+    return render_template("services.html", stats=stats, upcoming=upcoming,
+                           recent_tx=recent_tx,
+                           latest_notes=service.get_latest_notes(uid, limit=3),
+                           note_categories=service.NOTE_CATEGORIES)
 
 
 @bp.route("/about")

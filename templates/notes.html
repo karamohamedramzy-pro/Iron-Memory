@@ -67,7 +67,7 @@
             {% endif %}
           </span>
         </div>
-        <div class="item-text md-content">{{ note.content_html|safe }}</div>
+        <div class="item-text md-content note-clamp">{{ note.content_html|safe }}</div>
         <div class="muted small">
           {{ t('category_label') }}: {% if note.category in note_categories %}{{ t('category_' ~ note.category) }}{% else %}{{ note.category }}{% endif %} &middot; {{ t('last_edit') }}: {{ note.updated_at }}
           {% if note.shared_with_me %} &middot; {{ t('from_word') }}: {{ note.owner_username }}{% endif %}
@@ -111,6 +111,7 @@
         {% endif %}
 
         <div class="item-actions">
+          <a class="btn btn-primary btn-small" href="{{ url_for('services.note_view', note_id=note.id) }}">&#128065; {{ t('read_full_note') }}</a>
           {% if note.editable %}
           <a class="btn btn-secondary btn-small" href="{{ url_for('services.note_edit', note_id=note.id) }}">{{ t('edit_btn') }}</a>
           {% endif %}

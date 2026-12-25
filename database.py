@@ -93,6 +93,25 @@ CREATE TABLE IF NOT EXISTS member_visits (
 CREATE INDEX IF NOT EXISTS idx_member_visits_member
     ON member_visits(member_id, visit_date);
 
+CREATE TABLE IF NOT EXISTS display_media (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind          TEXT NOT NULL CHECK (kind IN ('image', 'video')),
+    filename      TEXT NOT NULL,
+    original_name TEXT DEFAULT '',
+    sort_order    INTEGER DEFAULT 0,
+    created_at    TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_display_media_user
+    ON display_media(user_id, kind, sort_order);
+
+CREATE TABLE IF NOT EXISTS display_settings (
+    user_id          INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    mode             TEXT DEFAULT 'images' CHECK (mode IN ('images', 'video')),
+    active_video_id  INTEGER,
+    updated_at       TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS sync_settings (
     user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     api_base_url TEXT DEFAULT '',
