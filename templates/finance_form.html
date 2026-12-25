@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}{{ t('edit_transaction') }}{% else %}{{ t('add_transaction') }}{% endif %} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('finances') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+    <div class="page-head">
+      <div>
+        <h1>&#128176; {% if editing %}{{ t('edit_transaction') }}{% else %}{{ t('add_transaction') }}{% endif %}</h1>
+      </div>
+    </div>
+
+    <section class="panel form-panel">
+      <form action="{{ url_for('services.finances_save') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
+        <div class="form-row">
+          <div class="form-group">
+            <label for="type">{{ t('type_label') }} *</label>
+            <select id="type" name="type">
+              <option value="expense" {% if editing and editing.type == 'expense' %}selected="selected"{% endif %}>{{ t('expense_option') }}</option>
+              <option value="income" {% if editing and editing.type == 'income' %}selected="selected"{% endif %}>{{ t('income_option') }}</option>
+            </select>
+          </div>
+          <div class="form-group grow">
+            <label for="title">{{ t('title_label') }} *</label>
+            <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="{{ t('title_ph') }}" />
+          </div>
+          <div class="form-group">
+            <label for="amount">{{ t('amount_label') }} *</label>
+            <input type="number" id="amount" name="amount" required="required" step="any" min="0" value="{{ editing.amount if editing else '' }}" placeholder="0.00" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="category">{{ t('category_label') }}</label>
+            <input type="text" id="category" name="category" value="{{ editing.category if editing else '' }}" placeholder="{{ t('category_ph2') }}" />
+          </div>
+          <div class="form-group">
+            <label for="date">{{ t('date_label') }} *</label>
+            <input type="date" id="date" name="date" required="required" value="{{ editing.date if editing else today }}" />
+          </div>
+          <div class="form-group grow">
+            <label for="note">{{ t('note_label') }}</label>
+            <input type="text" id="note" name="note" value="{{ editing.note if editing else '' }}" placeholder="{{ t('optional_note_ph') }}" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_movement_btn') }}{% endif %}" class="btn btn-primary" />
+          <a class="btn btn-ghost-dark" href="{{ url_for('services.finances') }}">{{ t('cancel_edit') }}</a>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

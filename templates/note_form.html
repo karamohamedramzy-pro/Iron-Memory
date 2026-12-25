@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}{{ t('edit_note') }}{% else %}{{ t('add_note') }}{% endif %} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('notes') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+    <div class="page-head">
+      <div>
+        <h1>&#128221; {% if editing %}{{ t('edit_note') }}{% else %}{{ t('add_note') }}{% endif %}</h1>
+        <p class="muted">{{ t('markdown_hint') }}</p>
+      </div>
+    </div>
+
+    <section class="panel editor-panel">
+      <form action="{{ url_for('services.notes_save') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
+        <div class="form-row">
+          <div class="form-group grow">
+            <label for="title">{{ t('note_title_label') }} *</label>
+            <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="{{ t('note_title_label') }}" />
+          </div>
+          <div class="form-group">
+            <label for="category">{{ t('category_label') }} *</label>
+            <select id="category" name="category">
+              {% for cat in note_categories %}
+              <option value="{{ cat }}" {% if editing and editing.category == cat %}selected="selected"{% elif not editing and cat == 'other' %}selected="selected"{% endif %}>{{ t('category_' ~ cat) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group check-group">
+            <label><input type="checkbox" name="pinned" value="1" {% if editing and editing.pinned %}checked="checked"{% endif %} /> {{ t('pin_top') }}</label>
+          </div>
+        </div>
+
+        <div class="editor-split">
+          <div class="editor-pane">
+            <label for="content">{{ t('content_label') }}</label>
+            <textarea id="content" name="content" rows="12" data-md-source="mdPreview" placeholder="{{ t('content_ph') }}">{{ editing.content if editing else '' }}</textarea>
+            <p class="muted small">{{ t('markdown_hint') }}</p>
+          </div>
+          <div class="editor-pane">
+            <label>{{ t('preview_title') }}</label>
+            <div id="mdPreview" class="md-preview md-content"></div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_btn_generic') }}{% endif %}" class="btn btn-primary" />
+          <a class="btn btn-ghost-dark" href="{{ url_for('services.notes') }}">{{ t('cancel_edit') }}</a>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

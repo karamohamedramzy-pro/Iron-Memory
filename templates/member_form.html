@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}{{ t('edit_member') }}{% else %}{{ t('add_member') }}{% endif %} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('members') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+    <div class="page-head">
+      <div>
+        <h1>&#128101; {% if editing %}{{ t('edit_member') }}{% else %}{{ t('add_member') }}{% endif %}</h1>
+        <p class="muted">{{ t('members_page_subtitle') }}</p>
+      </div>
+    </div>
+
+    <section class="panel form-panel">
+      <form action="{{ url_for('services.members_save') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
+
+        <div class="form-row">
+          <div class="form-group grow">
+            <label for="full_name">{{ t('full_name_label') }} *</label>
+            <input type="text" id="full_name" name="full_name" required="required" value="{{ editing.full_name if editing else '' }}" placeholder="{{ t('full_name_label') }}" />
+          </div>
+          <div class="form-group">
+            <label for="gender">{{ t('gender_label') }}</label>
+            <select id="gender" name="gender">
+              <option value="" {% if not editing or not editing.gender %}selected="selected"{% endif %}>{{ t('gender_any') }}</option>
+              <option value="male" {% if editing and editing.gender == 'male' %}selected="selected"{% endif %}>{{ t('gender_male') }}</option>
+              <option value="female" {% if editing and editing.gender == 'female' %}selected="selected"{% endif %}>{{ t('gender_female') }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group grow">
+            <label for="email">{{ t('member_email_label') }}</label>
+            <input type="email" id="email" name="email" value="{{ editing.email if editing else '' }}" placeholder="name@example.com" dir="ltr" />
+          </div>
+          <div class="form-group">
+            <label for="phone">{{ t('member_phone_label') }}</label>
+            <input type="text" id="phone" name="phone" value="{{ editing.phone if editing else '' }}" placeholder="0551234567" dir="ltr" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="birth_date">{{ t('birthdate_label') }}</label>
+            <input type="date" id="birth_date" name="birth_date" value="{{ editing.birth_date if editing else '' }}" />
+          </div>
+          <div class="form-group">
+            <label for="subscription_start">{{ t('subscription_start_label') }}</label>
+            <input type="date" id="subscription_start" name="subscription_start" value="{{ editing.subscription_start if editing else today }}" />
+          </div>
+          <div class="form-group">
+            <label for="paid_until">{{ t('paid_until_label') }}</label>
+            <input type="date" id="paid_until" name="paid_until" value="{{ editing.paid_until if editing else default_until }}" />
+          </div>
+        </div>
+
+        <label for="notes">{{ t('member_notes_label') }}</label>
+        <textarea id="notes" name="notes" rows="3" placeholder="{{ t('member_notes_label') }}">{{ editing.notes if editing else '' }}</textarea>
+
+        <div class="form-actions">
+          <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_member') }}{% endif %}" class="btn btn-primary" />
+          <a class="btn btn-ghost-dark" href="{{ url_for('services.members') }}">{{ t('cancel_edit') }}</a>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -3,7 +3,9 @@
   var layout = document.getElementById('servicesLayout');
   if (!layout) return;
   try {
-    if (localStorage.getItem('iron_sidebar_closed') === '1') layout.classList.add('closed');
+    var stored = localStorage.getItem('iron_sidebar_closed');
+    if (stored === '1') layout.classList.add('closed');
+    else if (stored === null && window.innerWidth <= 900) layout.classList.add('closed');
   } catch (err) { /* localStorage اختياري */ }
   document.querySelectorAll('.services-toggle').forEach(function (btn) {
     btn.addEventListener('click', function () {

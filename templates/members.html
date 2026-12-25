@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ t('members') }} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('members') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+    <div class="page-head">
+      <div>
+        <h1>&#128101; {{ t('members') }} ({{ members_list|length }})</h1>
+        <p class="muted">{{ t('members_page_subtitle') }}</p>
+      </div>
+      <a class="btn btn-accent" href="{{ url_for('services.member_new') }}">&#10133; {{ t('add_member') }}</a>
+    </div>
+
+    <form action="{{ url_for('services.members') }}" method="get" class="search-bar">
+      <input type="text" name="q" value="{{ q }}" placeholder="{{ t('search_members_ph') }}" aria-label="{{ t('search_btn') }}" />
+      <input type="submit" value="&#128269; {{ t('search_btn') }}" class="btn btn-primary" />
+    </form>
+
+    {% if members_list %}
+    <div class="items-grid members-grid">
+      {% for m in members_list %}
+      <article class="item-card member-card {% if not m.is_active %}is-expired{% endif %}">
+        <div class="item-head">
+          <strong class="member-name">{{ m.full_name }}</strong>
+          <span class="badge {% if m.is_active %}badge-income{% else %}badge-expense{% endif %}">
+            {{ t('status_active') if m.is_active else t('status_expired') }}
+          </span>
+        </div>
+        <div class="muted small member-contact">
+          {% if m.phone %}<span dir="ltr">{{ m.phone }}</span>{% endif %}
+          {% if m.email %}{% if m.phone %} &middot; {% endif %}<span dir="ltr">{{ m.email }}</span>{% endif %}
+          {% if m.gender == 'male' %} &middot; {{ t('gender_male') }}{% elif m.gender == 'female' %} &middot; {{ t('gender_female') }}{% endif %}
+        </div>
+
+        <div class="member-sub">
+          <div><span class="muted">{{ t('paid_until_label') }}:</span> <strong>{{ m.paid_until or '---' }}</strong></div>
+          {% if m.is_active %}
+          <div><span class="muted">{{ t('days_left') }}:</span> <strong>{{ m.days_remaining }} {{ t('day_word') }}</strong>
+            &middot; <span class="muted">{{ t('weeks_left') }}:</span> <strong>{{ m.weeks_remaining }}</strong></div>
+          <div><span class="muted">{{ t('current_week_label') }}:</span> <strong>{{ t('week_word') }} {{ m.current_week }}</strong></div>
+          {% elif m.days_remaining is not none %}
+          <div><span class="muted">{{ t('status_expired') }}</span> <strong>{{ m.days_remaining * -1 }} {{ t('day_word') }}</strong></div>
+          {% endif %}
+        </div>
+
+        <div class="member-visits-line">
+          <span class="muted">{{ t('visits_month_label') }}:</span> <strong>{{ m.visits_this_month }}</strong>
+          {% if m.last_visit %} &middot; <span class="muted">{{ t('last_visit_label') }}:</span> <strong>{{ m.last_visit }}</strong>{% endif %}
+          {% if m.visited_today %} <span class="badge badge-today">{{ t('today_is_event') }}</span>{% endif %}
+        </div>
+
+        <div class="item-actions member-actions">
+          <a class="btn btn-primary btn-small" href="{{ url_for('services.member_profile', member_id=m.id) }}">{{ t('member_profile') }}</a>
+          <form action="{{ url_for('services.member_checkin', member_id=m.id) }}?next={{ url_for('services.members') }}" method="post" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="submit" value="&#9989; {{ t('checkin_btn') }}" class="btn btn-secondary btn-small" />
+          </form>
+          <form action="{{ url_for('services.member_renew', member_id=m.id) }}" method="post" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="submit" value="&#128260; {{ t('renew_btn') }}" class="btn btn-accent btn-small" />
+          </form>
+          <a class="btn btn-ghost-dark btn-small" href="{{ url_for('services.member_edit', member_id=m.id) }}">{{ t('edit_btn') }}</a>
+          <form action="{{ url_for('services.member_delete', member_id=m.id) }}" method="post" class="inline-form confirm-delete">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger btn-small" />
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <section class="panel"><p class="muted">{{ t('no_members_match') if q else t('no_members_yet') }}</p></section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

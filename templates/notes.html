@@ -8,43 +8,26 @@
 <div class="services-layout" id="servicesLayout">
   {% include "services_sidebar.html" %}
   <div class="services-main">
-<div class="page-head">
-  <div>
-    <h1>&#128221; {{ t('notes') }}</h1>
-    <p class="muted">{{ t('notes_page_subtitle') }}</p>
-  </div>
-  <form action="{{ url_for('services.notes') }}" method="get" class="search-form">
-    <input type="text" name="q" value="{{ q }}" placeholder="{{ t('search_ph') }}" />
-    <input type="submit" value="{{ t('search_btn') }}" class="btn btn-secondary" />
-  </form>
-</div>
+    <div class="page-head">
+      <div>
+        <h1>&#128221; {{ t('notes') }}</h1>
+        <p class="muted">{{ t('notes_page_subtitle') }}</p>
+      </div>
+      <a class="btn btn-accent" href="{{ url_for('services.note_new') }}">&#10133; {{ t('add_note') }}</a>
+    </div>
 
-<section class="panel">
-  <h2>{% if editing %}{{ t('edit_note') }}{% else %}{{ t('add_note') }}{% endif %}</h2>
-  <form action="{{ url_for('services.notes_save') }}" method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-    {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
-    <div class="form-row">
-      <div class="form-group grow">
-        <label for="title">{{ t('note_title_label') }} *</label>
-        <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="{{ t('note_title_label') }}" />
-      </div>
-      <div class="form-group">
-        <label for="category">{{ t('category_label') }}</label>
-        <input type="text" id="category" name="category" value="{{ editing.category if editing else 'عام' }}" placeholder="{{ t('category_ph') }}" />
-      </div>
-      <div class="form-group check-group">
-        <label><input type="checkbox" name="pinned" value="1" {% if editing and editing.pinned %}checked="checked"{% endif %} /> {{ t('pin_top') }}</label>
-      </div>
+    <form action="{{ url_for('services.notes') }}" method="get" class="search-bar">
+      <input type="text" name="q" value="{{ q }}" placeholder="{{ t('search_notes_ph') }}" aria-label="{{ t('search_btn') }}" />
+      {% if category %}<input type="hidden" name="category" value="{{ category }}" />{% endif %}
+      <input type="submit" value="&#128269; {{ t('search_btn') }}" class="btn btn-primary" />
+    </form>
+
+    <div class="filter-links category-chips">
+      <a href="{{ url_for('services.notes', q=q) }}" class="{% if not category %}active{% endif %}">{{ t('all_categories') }}</a>
+      {% for cat in note_categories %}
+      <a href="{{ url_for('services.notes', q=q, category=cat) }}" class="{% if category == cat %}active{% endif %}">{{ t('category_' ~ cat) }}</a>
+      {% endfor %}
     </div>
-    <label for="content">{{ t('content_label') }}</label>
-    <textarea id="content" name="content" rows="4" placeholder="{{ t('content_ph') }}">{{ editing.content if editing else '' }}</textarea>
-    <div class="form-actions">
-      <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_btn_generic') }}{% endif %}" class="btn btn-primary" />
-      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('services.notes') }}">{{ t('cancel_edit') }}</a>{% endif %}
-    </div>
-  </form>
-</section>
 
 <section class="panel">
   <h2>{{ t('my_notes') }} ({{ notes|length }})</h2>
@@ -56,7 +39,7 @@
           <button type="button" class="dots-btn" data-menu-toggle="note-menu-{{ note.id }}" title="{{ t('services') }}" aria-label="{{ t('services') }}">&#8942;</button>
           <div class="note-menu" id="note-menu-{{ note.id }}">
             {% if note.editable %}
-            <a class="menu-item" href="{{ url_for('services.notes', edit=note.id) }}">&#9999;&#65038; {{ t('menu_edit') }}</a>
+            <a class="menu-item" href="{{ url_for('services.note_edit', note_id=note.id) }}">&#9999;&#65038; {{ t('menu_edit') }}</a>
             {% endif %}
             {% if note.access == 'owner' %}
             <button type="button" class="menu-item share-open" data-target="share-box-{{ note.id }}" data-permission="read">&#128279; {{ t('menu_share_read') }}</button>
@@ -75,6 +58,7 @@
           <strong>{{ note.title }}</strong>
           <span class="head-badges">
             {% if note.pinned %}<span class="badge badge-today">{{ t('pinned_badge') }}</span>{% endif %}
+            {% if note.category in note_categories %}<span class="badge badge-future">{{ t('category_' ~ note.category) }}</span>{% endif %}
             {% if note.shared_with_me %}
               <span class="badge badge-shared-me">{{ t('shared_with_me') }}</span>
               {% if note.access == 'write' %}<span class="badge badge-share-write">{{ t('menu_share_write') }}</span>{% else %}<span class="badge badge-share-read">{{ t('read_only_note') }}</span>{% endif %}
@@ -83,9 +67,9 @@
             {% endif %}
           </span>
         </div>
-        <p class="item-text">{{ note.content or '' }}</p>
+        <div class="item-text md-content">{{ note.content_html|safe }}</div>
         <div class="muted small">
-          {{ t('category_label') }}: {{ note.category }} &middot; {{ t('last_edit') }}: {{ note.updated_at }}
+          {{ t('category_label') }}: {% if note.category in note_categories %}{{ t('category_' ~ note.category) }}{% else %}{{ note.category }}{% endif %} &middot; {{ t('last_edit') }}: {{ note.updated_at }}
           {% if note.shared_with_me %} &middot; {{ t('from_word') }}: {{ note.owner_username }}{% endif %}
         </div>
 
@@ -128,7 +112,7 @@
 
         <div class="item-actions">
           {% if note.editable %}
-          <a class="btn btn-secondary btn-small" href="{{ url_for('services.notes', edit=note.id) }}">{{ t('edit_btn') }}</a>
+          <a class="btn btn-secondary btn-small" href="{{ url_for('services.note_edit', note_id=note.id) }}">{{ t('edit_btn') }}</a>
           {% endif %}
           {% if note.access == 'owner' %}
           <form action="{{ url_for('services.notes_delete', note_id=note.id) }}" method="post" class="inline-form confirm-delete">

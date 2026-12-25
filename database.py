@@ -69,6 +69,30 @@ CREATE TABLE IF NOT EXISTS events (
     created_at     TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS members (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id             INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    full_name           TEXT NOT NULL,
+    email               TEXT DEFAULT '',
+    phone               TEXT DEFAULT '',
+    gender              TEXT DEFAULT '' CHECK (gender IN ('', 'male', 'female')),
+    birth_date          TEXT DEFAULT '',
+    subscription_start  TEXT DEFAULT '',
+    paid_until          TEXT DEFAULT '',
+    notes               TEXT DEFAULT '',
+    created_at          TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS member_visits (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    member_id  INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL,
+    visit_date TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_member_visits_member
+    ON member_visits(member_id, visit_date);
+
 CREATE TABLE IF NOT EXISTS sync_settings (
     user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     api_base_url TEXT DEFAULT '',
@@ -113,7 +137,39 @@ def _migrate(conn):
         "UPDATE users SET phone='0550000000' "
         "WHERE username='demo' AND (phone IS NULL OR phone='')"
     )
+    demo = conn.execute("SELECT id FROM users WHERE username='demo'").fetchone()
+    if demo:
+        _seed_sample_members(conn, demo["id"])
 
+
+def _seed_sample_members(conn, uid):
+    """أعضاء تجريبيون للصالة الرياضية: مشترك نشط حضر اليوم، مشترك نشط، ومنتهي الاشتراك."""
+    if conn.execute("SELECT COUNT(*) AS c FROM members").fetchone()["c"]:
+        return
+    t = date.today()
+    def d(days):
+        return (t + timedelta(days=days)).isoformat()
+    samples = [
+        # الاسم، الإيميل، الهاتف، الجنس، الميلاد، بداية الاشتراك، ينتهي، ملاحظات، زيارات (أيام نسبية)
+        ("أحمد بن يوسف", "ahmed@test.local", "0661122334", "male", "1998-04-15",
+         d(-12), d(18), "هدف: زيادة الكتلة العضلية", [0, -2, -4, -6]),
+        ("سارة مرابط", "sara@test.local", "0552233445", "female", "2001-09-02",
+         d(-5), d(25), "اشتراك شهري كامل", [-3, -1]),
+        ("كريم حداد", "karim@test.local", "0773344556", "male", "1995-01-20",
+         d(-34), d(-4), "لم يجدد بعد", [-20, -25]),
+    ]
+    for name, email, phone, gender, birth, start, until, notes, visits in samples:
+        cur = conn.execute(
+            "INSERT INTO members (user_id, full_name, email, phone, gender, birth_date, "
+            "subscription_start, paid_until, notes) VALUES (?,?,?,?,?,?,?,?,?)",
+            (uid, name, email, phone, gender, birth, start, until, notes),
+        )
+        mid = cur.lastrowid
+        for v in visits:
+            conn.execute(
+                "INSERT INTO member_visits (member_id, user_id, visit_date) VALUES (?,?,?)",
+                (mid, uid, d(v)),
+            )
 
 def _seed_demo(conn):
     """إنشاء الحساب التجريبي demo/123456 مع بيانات توضيحية أول مرة فقط."""
@@ -154,6 +210,7 @@ def _seed_demo(conn):
          "غيّر هذا التاريخ من صفحة الأحداث وسترى العد التنازلي يتحدث تلقائياً.",
          soon, "شخصي", 2),
     )
+    _seed_sample_members(conn, uid)
     conn.execute("INSERT INTO sync_settings (user_id) VALUES (?)", (uid,))
 
 

@@ -8,16 +8,15 @@
     <source src="{{ url_for('static', filename='videos/hero.mp4') }}" type="video/mp4" />
   </video>
   <div class="hero-overlay"></div>
-  <div class="hero-content">
-    <h1>{{ t('app_name') }}</h1>
-    <p class="hero-subtitle">{{ t('hero_subtitle') }}</p>
-    <div class="hero-datetime">
-      <div class="hero-date" id="heroDate">{{ today.strftime('%d/%m/%Y') }}</div>
-      <div class="hero-clock" id="heroClock">--:--:--</div>
-    </div>
+  <div class="hero-clockbox" aria-label="{{ t('home') }}">
+    <div class="hero-date" id="heroDate">{{ today.strftime('%d/%m/%Y') }}</div>
+    <div class="hero-clock" id="heroClock">--:--:--</div>
+  </div>
+  <div class="hero-controls">
     <div class="hero-buttons">
       <button type="button" class="btn btn-accent" id="heroChangeBtn">&#128260; {{ t('change_background') }}</button>
       <button type="button" class="btn btn-ghost" id="heroVideoBtn" data-video-label="{{ t('video_background') }}" data-stop-label="{{ t('stop_video') }}">&#9654; {{ t('video_background') }}</button>
+      <button type="button" class="btn btn-ghost" id="heroFullscreenBtn" data-full-label="{{ t('fullscreen_btn') }}" data-stop-full-label="{{ t('exit_fullscreen_btn') }}">&#9974; {{ t('fullscreen_btn') }}</button>
       <a class="btn btn-primary" href="{{ url_for('root.services') }}">{{ t('go_services') }}</a>
     </div>
     <div class="hero-indicators" id="heroIndicators"></div>
@@ -93,6 +92,7 @@
 </div>
 
 <div class="quick-actions">
+  <a class="action-card" href="{{ url_for('services.members') }}"><span>&#128101;</span><strong>{{ t('members') }}</strong><small>{{ t('members_desc') }}</small></a>
   <a class="action-card" href="{{ url_for('services.notes') }}"><span>&#128221;</span><strong>{{ t('notes') }}</strong><small>{{ t('notes_desc') }}</small></a>
   <a class="action-card" href="{{ url_for('services.finances') }}"><span>&#128176;</span><strong>{{ t('finances') }}</strong><small>{{ t('finances_desc') }}</small></a>
   <a class="action-card" href="{{ url_for('services.events') }}"><span>&#128197;</span><strong>{{ t('events') }}</strong><small>{{ t('events_desc') }}</small></a>

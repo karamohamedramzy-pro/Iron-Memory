@@ -26,7 +26,18 @@ def collect_user_data(user_id):
             "events": [dict(r) for r in conn.execute(
                 "SELECT title, description, event_date, category, remind_before, created_at "
                 "FROM events WHERE user_id=? ORDER BY event_date ASC", (user_id,))],
+            "members": [],
         }
+        for m in conn.execute(
+                "SELECT full_name, email, phone, gender, birth_date, subscription_start, "
+                "paid_until, notes, created_at FROM members WHERE user_id=? ORDER BY full_name",
+                (user_id,)):
+            member = dict(m)
+            member["visit_dates"] = [r[0] for r in conn.execute(
+                "SELECT visit_date FROM member_visits mv JOIN members mb ON mb.id=mv.member_id "
+                "WHERE mb.user_id=? AND mb.full_name=? ORDER BY mv.visit_date",
+                (user_id, member["full_name"]))]
+            data["members"].append(member)
         return data
     finally:
         conn.close()
@@ -34,7 +45,7 @@ def collect_user_data(user_id):
 
 def import_data(user_id, data):
     """استيراد بيانات JSON (من ملف أو من API خارجي) إلى القاعدة المحلية."""
-    counts = {"notes": 0, "transactions": 0, "events": 0}
+    counts = {"notes": 0, "transactions": 0, "events": 0, "members": 0}
     if not isinstance(data, dict):
         return counts
     conn = get_db()
@@ -69,6 +80,24 @@ def import_data(user_id, data):
                      int(e.get("remind_before", 0) or 0)),
                 )
                 counts["events"] += 1
+        for mb in data.get("members", []) or []:
+            if isinstance(mb, dict) and mb.get("full_name"):
+                gender = mb.get("gender") if mb.get("gender") in ("male", "female") else ""
+                cur = conn.execute(
+                    "INSERT INTO members (user_id, full_name, email, phone, gender, birth_date, "
+                    "subscription_start, paid_until, notes) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (user_id, str(mb["full_name"])[:120], str(mb.get("email", "")),
+                     str(mb.get("phone", "")), gender,
+                     str(mb.get("birth_date", ""))[:10],
+                     str(mb.get("subscription_start", ""))[:10],
+                     str(mb.get("paid_until", ""))[:10],
+                     str(mb.get("notes", ""))),
+                )
+                counts["members"] += 1
+                for vd in mb.get("visit_dates", []) or []:
+                    conn.execute(
+                        "INSERT INTO member_visits (member_id, user_id, visit_date) VALUES (?,?,?)",
+                        (cur.lastrowid, user_id, str(vd)[:10]))
         conn.commit()
         return counts
     finally:
@@ -202,7 +231,8 @@ def pull_data(user_id):
             data = data["data"]
         counts = import_data(user_id, data)
         status = (f"تم الجلب بنجاح: {counts['notes']} ملاحظة، "
-                  f"{counts['transactions']} حركة مالية، {counts['events']} حدث")
+                  f"{counts['transactions']} حركة مالية، {counts['events']} حدث، "
+                  f"{counts['members']} عضو")
         _save_sync_status(user_id, status)
         return True, (status + ". تنبيه: قد تتكرر السجلات إذا جلبت نفس البيانات مرتين.")
     except json.JSONDecodeError:
@@ -211,3 +241,67 @@ def pull_data(user_id):
     except Exception as exc:
         _save_sync_status(user_id, f"فشل الجلب: {exc}")
         return False, f"تعذر الجلب من الخادم الخارجي: {exc}"
+
+
+# ---------------------------------------------------------------------------
+# تصدير نسخة SQL من القاعدة المحلية (بيانات المستخدم فقط، دون كلمات المرور)
+# ---------------------------------------------------------------------------
+
+def _sql_literal(value):
+    if value is None:
+        return "NULL"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def generate_sql_dump(user_id):
+    """توليد ملف .sql كامل: مخطط الجداول + صفوف بيانات مستخدم واحد.
+    عمود كلمة المرور (password_hash) يُستبعد دائماً لأسباب أمنية."""
+    conn = get_db()
+    try:
+        lines = [
+            "-- Iron Memory - نسخة SQL من القاعدة المحلية",
+            "-- تم الإنشاء: " + datetime.now().isoformat(timespec="seconds"),
+            "-- ملاحظة: أُستبعدت كلمة المرور (password_hash) لأسباب أمنية.",
+            "PRAGMA foreign_keys=OFF;",
+            "BEGIN TRANSACTION;",
+            "",
+        ]
+        for row in conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' "
+                "AND name NOT LIKE 'sqlite_%' ORDER BY name"):
+            if row[0]:
+                lines.append(row[0] + ";")
+        lines.append("")
+        tables = [
+            ("users", ["id", "username", "email", "phone", "api_token", "created_at"],
+             "id=?"),
+            ("notes", ["id", "user_id", "title", "content", "category", "pinned",
+                       "created_at", "updated_at"], "user_id=?"),
+            ("note_shares", ["id", "note_id", "owner_id", "shared_with_id",
+                             "permission", "created_at"], "owner_id=?"),
+            ("transactions", ["id", "user_id", "type", "title", "amount", "category",
+                              "date", "note", "created_at"], "user_id=?"),
+            ("events", ["id", "user_id", "title", "description", "event_date",
+                        "category", "remind_before", "created_at"], "user_id=?"),
+            ("members", ["id", "user_id", "full_name", "email", "phone", "gender",
+                         "birth_date", "subscription_start", "paid_until", "notes",
+                         "created_at"], "user_id=?"),
+            ("member_visits", ["id", "member_id", "user_id", "visit_date", "created_at"],
+             "user_id=?"),
+            ("sync_settings", ["user_id", "api_base_url", "api_endpoint", "api_key",
+                               "enabled", "last_sync_at", "last_status"], "user_id=?"),
+        ]
+        for table, cols, where in tables:
+            rows = conn.execute(
+                f"SELECT {', '.join(cols)} FROM {table} WHERE {where}", (user_id,)).fetchall()
+            for row in rows:
+                values = ", ".join(_sql_literal(row[c]) for c in cols)
+                lines.append(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({values});")
+            if rows:
+                lines.append("")
+        lines.append("COMMIT;")
+        return "\n".join(lines) + "\n"
+    finally:
+        conn.close()

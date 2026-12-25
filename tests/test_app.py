@@ -129,14 +129,14 @@ class IronMemoryTestCase(unittest.TestCase):
         client_b = self.app.test_client()
         self.login(client_b, "userb", "secret123")
         self.assertIn("ملاحظة مشتركة", client_b.get("/notes").get_data(as_text=True))
-        token_b = self.csrf(client_b, "/notes")
+        token_b = self.csrf(client_b, "/finances/new")
         client_b.post("/notes/save", data={
             "id": str(note_id), "title": "مخترقة", "content": "x",
             "category": "عام", "csrf_token": token_b,
         }, follow_redirects=True)
         self.assertEqual(self.db("SELECT title FROM notes WHERE id=?", (note_id,))[0][0],
                          "ملاحظة مشتركة")
-        token_b = self.csrf(client_b, "/notes")
+        token_b = self.csrf(client_b, "/finances/new")
         client_b.post(f"/notes/{note_id}/delete", data={"csrf_token": token_b},
                       follow_redirects=True)
         self.assertEqual(self.db("SELECT COUNT(*) FROM notes WHERE id=?", (note_id,))[0][0], 1)
@@ -146,7 +146,7 @@ class IronMemoryTestCase(unittest.TestCase):
         self.client.post(f"/notes/{note_id}/share", data={
             "phone": "0662222222", "permission": "write", "csrf_token": token,
         }, follow_redirects=True)
-        token_b = self.csrf(client_b, "/notes")
+        token_b = self.csrf(client_b, "/finances/new")
         client_b.post("/notes/save", data={
             "id": str(note_id), "title": "معدلة من B", "content": "جديد",
             "category": "عام", "csrf_token": token_b,
@@ -176,6 +176,92 @@ class IronMemoryTestCase(unittest.TestCase):
         resp = self.client.get("/صفحة-غير-موجودة")
         self.assertEqual(resp.status_code, 404)
         self.assertIn("الصفحة غير موجودة", resp.get_data(as_text=True))
+
+    # --- الأعضاء: إنشاء، حضور، تجديد، بحث، حذف ---
+    def test_members_flow(self):
+        self.login(self.client, "demo", "123456")
+        token = self.csrf(self.client, "/members/new")
+        resp = self.client.post("/members/save", data={
+            "full_name": "يوسف بلقاسم", "email": "youssef@test.local",
+            "phone": "0669988776", "gender": "male", "birth_date": "1999-06-15",
+            "subscription_start": "2026-12-20", "paid_until": "2027-01-19",
+            "notes": "هدف تضخيم", "csrf_token": token,
+        }, follow_redirects=True)
+        self.assertEqual(resp.status_code, 200)
+        rows = self.db("SELECT id, paid_until FROM members WHERE full_name='يوسف بلقاسم'")
+        self.assertEqual(len(rows), 1)
+        member_id, paid_until = rows[0]
+        self.assertEqual(paid_until, "2027-01-19")
+
+        # تسجيل حضور ثم عرضه في الملف الشخصي
+        token = self.csrf(self.client, "/finances/new")
+        self.client.post(f"/members/{member_id}/checkin",
+                         data={"csrf_token": token}, follow_redirects=True)
+        self.assertEqual(self.db(
+            "SELECT COUNT(*) FROM member_visits WHERE member_id=?", (member_id,))[0][0], 1)
+        profile = self.client.get(f"/members/{member_id}").get_data(as_text=True)
+        self.assertIn("الأسبوع", profile)
+        self.assertIn("يوسف بلقاسم", profile)
+
+        # التجديد يضيف 30 يوماً على تاريخ الانتهاء الساري
+        token = self.csrf(self.client, "/finances/new")
+        self.client.post(f"/members/{member_id}/renew",
+                         data={"csrf_token": token}, follow_redirects=True)
+        self.assertEqual(self.db(
+            "SELECT paid_until FROM members WHERE id=?", (member_id,))[0][0], "2027-02-18")
+
+        # البحث بالهاتف، ثم الحذف
+        listing = self.client.get("/members?q=0669988776").get_data(as_text=True)
+        self.assertIn("يوسف بلقاسم", listing)
+        token = self.csrf(self.client, "/finances/new")
+        self.client.post(f"/members/{member_id}/delete",
+                         data={"csrf_token": token}, follow_redirects=True)
+        self.assertEqual(self.db(
+            "SELECT COUNT(*) FROM members WHERE id=?", (member_id,))[0][0], 0)
+
+    # --- الملاحظات: تصنيف ثابت + عرض ماركداون + فلترة ---
+    def test_note_markdown_and_category(self):
+        self.login(self.client, "demo", "123456")
+        token = self.csrf(self.client, "/notes/new")
+        self.client.post("/notes/save", data={
+            "title": "بروتين اليوم", "content": "اشتريت **واي بروتين** اليوم",
+            "category": "supplements", "csrf_token": token,
+        }, follow_redirects=True)
+        self.assertEqual(self.db(
+            "SELECT category FROM notes WHERE title='بروتين اليوم'")[0][0], "supplements")
+        body = self.client.get("/notes").get_data(as_text=True)
+        self.assertIn("<strong>واي بروتين</strong>", body)          # ماركداون معروض
+        self.assertIn("متجر المكملات والبروتين", body)               # شارة التصنيف مترجمة
+        filtered = self.client.get("/notes?category=gym").get_data(as_text=True)
+        self.assertNotIn("بروتين اليوم", filtered)                   # الفلتر يعمل
+
+    # --- المالية: صافي الشهر مخفي ثم يظهر عند اختيار شهر ---
+    def test_finances_month_panel(self):
+        self.login(self.client, "demo", "123456")
+        token = self.csrf(self.client, "/finances/new")
+        self.client.post("/finances/save", data={
+            "type": "income", "title": "اشتراكات نوفمبر", "amount": "15000",
+            "category": "اشتراكات", "date": "2026-11-15", "note": "",
+            "csrf_token": token,
+        }, follow_redirects=True)
+        plain = self.client.get("/finances").get_data(as_text=True)
+        self.assertNotIn("صافي شهر 2026-11", plain)                  # مخفي افتراضياً
+        shown = self.client.get("/finances?month=2026-11").get_data(as_text=True)
+        self.assertIn("صافي شهر 2026-11", shown)
+        self.assertIn("15000", shown)
+
+    # --- تحميل نسخة SQL والمخططات الجاهزة ---
+    def test_sql_dump_and_schema_downloads(self):
+        self.login(self.client, "demo", "123456")
+        dump = self.client.get("/sync/sql-dump").get_data(as_text=True)
+        self.assertIn("CREATE TABLE members (", dump)
+        self.assertIn("INSERT INTO members", dump)
+        self.assertNotIn("$scrypt$", dump)                            # لا تسريب لكلمات المرور
+        sql_schema = self.client.get("/sync/schema/schema.sql").get_data(as_text=True)
+        self.assertIn("CREATE TABLE IF NOT EXISTS member_visits", sql_schema)
+        mongo = self.client.get("/sync/schema/schema.mongodb.js").get_data(as_text=True)
+        self.assertIn('db.createCollection("members"', mongo)
+        self.assertEqual(self.client.get("/sync/schema/evil.txt").status_code, 404)
 
 
 if __name__ == "__main__":

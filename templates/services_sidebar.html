@@ -4,13 +4,16 @@
     <button type="button" class="btn btn-ghost btn-small services-toggle">{{ t('close_menu') }} &#10005;</button>
   </div>
   <nav class="sidebar-links">
-    <a href="{{ url_for('services.notes') }}" class="{% if request.endpoint == 'services.notes' %}active{% endif %}">
+    <a href="{{ url_for('services.members') }}" class="{% if request.endpoint in ['services.members', 'services.member_new', 'services.member_profile', 'services.member_edit'] %}active{% endif %}">
+      <span class="service-icon">&#128101;</span><span>{{ t('members') }}</span>
+    </a>
+    <a href="{{ url_for('services.notes') }}" class="{% if request.endpoint in ['services.notes', 'services.note_new', 'services.note_edit'] %}active{% endif %}">
       <span class="service-icon">&#128221;</span><span>{{ t('notes') }}</span>
     </a>
-    <a href="{{ url_for('services.finances') }}" class="{% if request.endpoint == 'services.finances' %}active{% endif %}">
+    <a href="{{ url_for('services.finances') }}" class="{% if request.endpoint in ['services.finances', 'services.finance_new', 'services.finance_edit'] %}active{% endif %}">
       <span class="service-icon">&#128176;</span><span>{{ t('finances') }}</span>
     </a>
-    <a href="{{ url_for('services.events') }}" class="{% if request.endpoint == 'services.events' %}active{% endif %}">
+    <a href="{{ url_for('services.events') }}" class="{% if request.endpoint in ['services.events', 'services.event_new', 'services.event_edit'] %}active{% endif %}">
       <span class="service-icon">&#128197;</span><span>{{ t('events') }}</span>
     </a>
   </nav>

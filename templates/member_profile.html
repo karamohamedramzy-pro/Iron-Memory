@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ member.full_name }} - {{ t('member_profile') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('members') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+    <div class="page-head">
+      <div>
+        <h1>&#128101; {{ member.full_name }}
+          <span class="badge {% if member.is_active %}badge-income{% else %}badge-expense{% endif %}">{{ t('status_active') if member.is_active else t('status_expired') }}</span>
+        </h1>
+        <p class="muted">
+          {% if member.gender == 'male' %}{{ t('gender_male') }}{% elif member.gender == 'female' %}{{ t('gender_female') }}{% endif %}
+          {% if member.age is not none %} &middot; {{ t('age_label') }}: {{ member.age }} {{ t('years_word') }}{% endif %}
+          &middot; {{ t('member_since_label') }}: {{ member.created_at }}
+        </p>
+      </div>
+      <a class="btn btn-ghost-dark" href="{{ url_for('services.members') }}">&larr; {{ t('members') }}</a>
+    </div>
+
+    <div class="two-cols">
+      <section class="panel">
+        <h2>{{ t('member_profile') }}</h2>
+        <div class="profile-rows">
+          <div class="profile-row"><span class="muted">{{ t('member_phone_label') }}</span><strong dir="ltr">{{ member.phone or '---' }}</strong></div>
+          <div class="profile-row"><span class="muted">{{ t('member_email_label') }}</span><strong dir="ltr">{{ member.email or '---' }}</strong></div>
+          <div class="profile-row"><span class="muted">{{ t('birthdate_label') }}</span><strong>{{ member.birth_date or '---' }}</strong></div>
+          {% if member.notes %}<div class="profile-note">{{ member.notes }}</div>{% endif %}
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>{{ t('subscription_status_label') }}</h2>
+        <div class="profile-rows">
+          <div class="profile-row"><span class="muted">{{ t('subscription_start_label') }}</span><strong>{{ member.subscription_start or '---' }}</strong></div>
+          <div class="profile-row"><span class="muted">{{ t('paid_until_label') }}</span><strong>{{ member.paid_until or '---' }}</strong></div>
+          {% if member.is_active %}
+          <div class="profile-row"><span class="muted">{{ t('days_left') }}</span><strong>{{ member.days_remaining }} {{ t('day_word') }}</strong></div>
+          <div class="profile-row"><span class="muted">{{ t('weeks_left') }}</span><strong>{{ member.weeks_remaining }}</strong></div>
+          <div class="profile-row"><span class="muted">{{ t('current_week_label') }}</span><strong>{{ t('week_word') }} {{ member.current_week }}</strong></div>
+          {% elif member.days_remaining is not none %}
+          <div class="profile-row"><span class="muted">{{ t('status_expired') }}</span><strong>{{ member.days_remaining * -1 }} {{ t('day_word') }}</strong></div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <div class="cards-grid today-cards">
+      <div class="stat-card"><div class="stat-label">{{ t('visits_total_label') }}</div><div class="stat-value">{{ member.visits_total }}</div></div>
+      <div class="stat-card"><div class="stat-label">{{ t('visits_month_label') }}</div><div class="stat-value">{{ member.visits_this_month }}</div></div>
+      <div class="stat-card"><div class="stat-label">{{ t('last_visit_label') }}</div><div class="stat-value">{{ member.last_visit or '---' }}</div></div>
+    </div>
+
+    <section class="panel">
+      <h2>{{ t('visits_history_title') }}</h2>
+      {% if member.visits %}
+      <div class="visits-list">
+        {% for v in member.visits %}
+        <span class="badge badge-future">{{ v.visit_date }}</span>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted">{{ t('no_visits_yet') }}</p>
+      {% endif %}
+
+      <div class="form-actions member-profile-actions">
+        <form action="{{ url_for('services.member_checkin', member_id=member.id) }}?next={{ url_for('services.member_profile', member_id=member.id) }}" method="post" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="submit" value="&#9989; {{ t('checkin_btn') }}" class="btn btn-secondary" />
+        </form>
+        <form action="{{ url_for('services.member_renew', member_id=member.id) }}" method="post" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="submit" value="&#128260; {{ t('renew_btn') }}" class="btn btn-accent" />
+        </form>
+        <a class="btn btn-primary" href="{{ url_for('services.member_edit', member_id=member.id) }}">{{ t('edit_member') }}</a>
+        <form action="{{ url_for('services.member_delete', member_id=member.id) }}" method="post" class="inline-form confirm-delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger" />
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

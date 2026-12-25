@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}{{ t('edit_event') }}{% else %}{{ t('add_event') }}{% endif %} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('events') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+    <div class="page-head">
+      <div>
+        <h1>&#128197; {% if editing %}{{ t('edit_event') }}{% else %}{{ t('add_event') }}{% endif %}</h1>
+        <p class="muted">{{ t('markdown_hint') }}</p>
+      </div>
+    </div>
+
+    <section class="panel form-panel">
+      <form action="{{ url_for('services.events_save') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
+        <div class="form-row">
+          <div class="form-group grow">
+            <label for="title">{{ t('event_title_label') }} *</label>
+            <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="{{ t('event_title_ph') }}" />
+          </div>
+          <div class="form-group">
+            <label for="event_date">{{ t('event_date_label') }} *</label>
+            <input type="date" id="event_date" name="event_date" required="required" value="{{ editing.event_date if editing else '' }}" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="category">{{ t('category_label') }}</label>
+            <input type="text" id="category" name="category" value="{{ editing.category if editing else '' }}" placeholder="{{ t('category_ph2') }}" />
+          </div>
+          <div class="form-group">
+            <label for="remind_before">{{ t('remind_before_label') }}</label>
+            <input type="number" id="remind_before" name="remind_before" min="0" value="{{ editing.remind_before if editing else 0 }}" />
+          </div>
+        </div>
+
+        <div class="editor-split">
+          <div class="editor-pane">
+            <label for="description">{{ t('description_label') }}</label>
+            <textarea id="description" name="description" rows="8" data-md-source="mdPreview" placeholder="{{ t('description_ph') }}">{{ editing.description if editing else '' }}</textarea>
+            <p class="muted small">{{ t('markdown_hint') }}</p>
+          </div>
+          <div class="editor-pane">
+            <label>{{ t('preview_title') }}</label>
+            <div id="mdPreview" class="md-preview md-content"></div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_event_btn') }}{% endif %}" class="btn btn-primary" />
+          <a class="btn btn-ghost-dark" href="{{ url_for('services.events') }}">{{ t('cancel_edit') }}</a>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

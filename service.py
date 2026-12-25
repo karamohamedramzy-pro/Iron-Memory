@@ -2,10 +2,14 @@
 """طبقة الخدمات / المنطق التجاري: كل عمليات الملاحظات والمالية والأحداث ولوحة التحكم.
 المتحكمات (routes) تبقى رفيعة وتستدعي هذه الدوال فقط."""
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from database import get_db
-from utils import days_remaining, is_valid_phone, normalize_phone
+from utils import (age_from, days_remaining, is_valid_phone,
+                   normalize_phone, render_markdown, subscription_info)
+
+NOTE_CATEGORIES = ("supplements", "gym", "other")
+
 
 # ---------------------------------------------------------------------------
 # أداة صلاحية الوصول إلى ملاحظة
@@ -81,30 +85,26 @@ def get_dashboard_stats(user_id):
 # الملاحظات: قائمة (مع المشاركات)، إضافة، تعديل، حذف، مشاركة، إلغاء مشاركة
 # ---------------------------------------------------------------------------
 
-def list_notes(user_id, q="", edit_id=None):
-    """إرجاع (rows, editing, flash_message_or_None)."""
+def list_notes(user_id, q="", category="", edit_id=None):
+    """إرجاع (rows, editing, flash_message_or_None). كل ملاحظة مثراة بـ content_html (ماركداون)."""
     conn = get_db()
     try:
+        where = "(n.user_id=? OR s.id IS NOT NULL)"
+        params = [user_id, user_id]
+        if category in NOTE_CATEGORIES:
+            where += " AND n.category=?"
+            params.append(category)
         if q:
-            rows = [dict(r) for r in conn.execute(
-                "SELECT n.*, s.permission AS shared_permission, u.username AS owner_username "
-                "FROM notes n "
-                "LEFT JOIN note_shares s ON s.note_id=n.id AND s.shared_with_id=? "
-                "LEFT JOIN users u ON u.id=n.user_id "
-                "WHERE (n.user_id=? OR s.id IS NOT NULL) "
-                "AND (n.title LIKE ? OR n.content LIKE ?) "
-                "ORDER BY n.pinned DESC, n.updated_at DESC",
-                (user_id, user_id, f"%{q}%", f"%{q}%"))]
-        else:
-            rows = [dict(r) for r in conn.execute(
-                "SELECT n.*, s.permission AS shared_permission, u.username AS owner_username "
-                "FROM notes n "
-                "LEFT JOIN note_shares s ON s.note_id=n.id AND s.shared_with_id=? "
-                "LEFT JOIN users u ON u.id=n.user_id "
-                "WHERE (n.user_id=? OR s.id IS NOT NULL) "
-                "ORDER BY n.pinned DESC, n.updated_at DESC",
-                (user_id, user_id))]
-
+            where += " AND (n.title LIKE ? OR n.content LIKE ? OR n.category LIKE ?)"
+            params += [f"%{q}%", f"%{q}%", f"%{q}%"]
+        rows = [dict(r) for r in conn.execute(
+            "SELECT n.*, s.permission AS shared_permission, u.username AS owner_username "
+            "FROM notes n "
+            "LEFT JOIN note_shares s ON s.note_id=n.id AND s.shared_with_id=? "
+            "LEFT JOIN users u ON u.id=n.user_id "
+            f"WHERE {where} "
+            "ORDER BY n.pinned DESC, n.updated_at DESC",
+            params)]
         for note in rows:
             if note["user_id"] == user_id:
                 note["access"] = "owner"
@@ -112,6 +112,7 @@ def list_notes(user_id, q="", edit_id=None):
                 note["access"] = note.get("shared_permission") or "read"
             note["shared_with_me"] = note["user_id"] != user_id
             note["editable"] = note["access"] in ("owner", "write")
+            note["content_html"] = render_markdown(note.get("content"))
             if note["access"] == "owner":
                 note["shares"] = [dict(r) for r in conn.execute(
                     "SELECT s.id AS share_id, s.permission, u.username AS shared_username, "
@@ -120,7 +121,6 @@ def list_notes(user_id, q="", edit_id=None):
                     "WHERE s.note_id=? ORDER BY s.created_at ASC", (note["id"],))]
             else:
                 note["shares"] = []
-
         editing = None
         flash_msg = None
         if edit_id:
@@ -139,6 +139,8 @@ def list_notes(user_id, q="", edit_id=None):
 def save_note(user_id, note_id, title, content, category, pinned):
     if not title:
         return False, "عنوان الملاحظة مطلوب."
+    if category not in NOTE_CATEGORIES:
+        category = "other"
     conn = get_db()
     try:
         if note_id:
@@ -229,7 +231,7 @@ def unshare_note(user_id, note_id, share_id):
 # المداخيل والمصاريف
 # ---------------------------------------------------------------------------
 
-def list_finances(user_id, type_filter="all", edit_id=None):
+def list_finances(user_id, type_filter="all", q="", edit_id=None):
     conn = get_db()
     try:
         where = "user_id=?"
@@ -237,9 +239,11 @@ def list_finances(user_id, type_filter="all", edit_id=None):
         if type_filter in ("income", "expense"):
             where += " AND type=?"
             params.append(type_filter)
+        if q:
+            where += " AND (title LIKE ? OR category LIKE ? OR note LIKE ?)"
+            params += [f"%{q}%", f"%{q}%", f"%{q}%"]
         rows = [dict(r) for r in conn.execute(
             f"SELECT * FROM transactions WHERE {where} ORDER BY date DESC, id DESC", params)]
-
         today = date.today().isoformat()
 
         def amount_sum(sql, extra):
@@ -261,7 +265,6 @@ def list_finances(user_id, type_filter="all", edit_id=None):
         }
         summary["today_balance"] = summary["today_income"] - summary["today_expense"]
         summary["month_balance"] = summary["month_income"] - summary["month_expense"]
-
         editing = None
         if edit_id:
             row = conn.execute(
@@ -269,6 +272,39 @@ def list_finances(user_id, type_filter="all", edit_id=None):
                 (edit_id, user_id)).fetchone()
             editing = dict(row) if row else None
         return rows, summary, editing
+    finally:
+        conn.close()
+
+
+def month_summary(user_id, year, month):
+    """ملخص شهر محدد: الدخل والمصاريف والصافي (يعرض عند الطلب فقط)."""
+    try:
+        year = int(year); month = int(month)
+        if not (1 <= month <= 12 and 2000 <= year <= 2100):
+            return None
+    except (TypeError, ValueError):
+        return None
+    prefix = f"{year:04d}-{month:02d}"
+    conn = get_db()
+    try:
+        def total(typ):
+            return conn.execute(
+                "SELECT COALESCE(SUM(amount),0) FROM transactions "
+                "WHERE user_id=? AND type=? AND substr(date,1,7)=?",
+                (user_id, typ, prefix)).fetchone()[0]
+        income, expense = total("income"), total("expense")
+        return {"month": prefix, "income": income, "expense": expense,
+                "balance": income - expense}
+    finally:
+        conn.close()
+
+
+def get_transaction(user_id, tx_id):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM transactions WHERE id=? AND user_id=?",
+                           (tx_id, user_id)).fetchone()
+        return dict(row) if row else None
     finally:
         conn.close()
 
@@ -320,11 +356,18 @@ def delete_transaction(user_id, tx_id):
 # المواعيد والأحداث
 # ---------------------------------------------------------------------------
 
-def list_events(user_id, edit_id=None):
+def list_events(user_id, q="", edit_id=None):
     conn = get_db()
     try:
-        rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM events WHERE user_id=? ORDER BY event_date ASC", (user_id,))]
+        if q:
+            rows = [dict(r) for r in conn.execute(
+                "SELECT * FROM events WHERE user_id=? AND "
+                "(title LIKE ? OR description LIKE ? OR category LIKE ?) "
+                "ORDER BY event_date ASC",
+                (user_id, f"%{q}%", f"%{q}%", f"%{q}%"))]
+        else:
+            rows = [dict(r) for r in conn.execute(
+                "SELECT * FROM events WHERE user_id=? ORDER BY event_date ASC", (user_id,))]
         editing = None
         if edit_id:
             row = conn.execute(
@@ -333,7 +376,32 @@ def list_events(user_id, edit_id=None):
             editing = dict(row) if row else None
         for ev in rows:
             ev["days"], ev["days_label"] = days_remaining(ev["event_date"])
+            ev["description_html"] = render_markdown(ev.get("description"))
         return rows, editing
+    finally:
+        conn.close()
+
+
+def get_event(user_id, event_id):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM events WHERE id=? AND user_id=?",
+                           (event_id, user_id)).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_note_for_edit(user_id, note_id):
+    """ملاحظة قابلة للتعديل على صفحة التعديل الديناميكية، أو (None, رسالة خطأ)."""
+    conn = get_db()
+    try:
+        note_obj, access = get_note_access(conn, note_id, user_id)
+        if access in ("owner", "write"):
+            return note_obj, None
+        if access == "read":
+            return None, "هذه الملاحظة مشتركة معك للقراءة فقط، لا يمكنك تعديلها."
+        return None, "لا يمكنك الوصول إلى هذه الملاحظة."
     finally:
         conn.close()
 
@@ -368,5 +436,184 @@ def delete_event(user_id, event_id):
         conn.execute("DELETE FROM events WHERE id=? AND user_id=?", (event_id, user_id))
         conn.commit()
         return True, "تم حذف الحدث."
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# الأعضاء (خدمة الصالة الرياضية): ملفات شخصية، اشتراكات، وتسجيل الحضور
+# ---------------------------------------------------------------------------
+
+def _clean_date(value):
+    value = (value or "").strip()[:10]
+    if not value:
+        return ""
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+        return value
+    except ValueError:
+        return ""
+
+
+def _enrich_member(conn, member, with_visits=False):
+    """إثراء سجل العضو بمعلومات الاشتراك والحضور والعمر."""
+    m = dict(member)
+    m.update(subscription_info(m.get("subscription_start"), m.get("paid_until")))
+    m["age"] = age_from(m.get("birth_date"))
+    today = date.today().isoformat()
+    agg = conn.execute(
+        "SELECT COUNT(*) AS total, MAX(visit_date) AS last_visit "
+        "FROM member_visits WHERE member_id=?", (m["id"],)).fetchone()
+    m["visits_total"] = agg["total"]
+    m["last_visit"] = agg["last_visit"]
+    m["visited_today"] = bool(agg["last_visit"] and agg["last_visit"][:10] == today)
+    m["visits_this_month"] = conn.execute(
+        "SELECT COUNT(*) AS c FROM member_visits WHERE member_id=? "
+        "AND substr(visit_date,1,7)=?", (m["id"], today[:7])).fetchone()["c"]
+    if with_visits:
+        m["visits"] = [dict(r) for r in conn.execute(
+            "SELECT * FROM member_visits WHERE member_id=? "
+            "ORDER BY visit_date DESC, id DESC", (m["id"],))]
+    return m
+
+
+def list_members(user_id, q=""):
+    """قائمة الأعضاء مرتبة: من اشترك وحضر اليوم أولاً، ثم النشطون بحسب آخر حضور."""
+    conn = get_db()
+    try:
+        if q:
+            like = f"%{q}%"
+            rows = conn.execute(
+                "SELECT * FROM members WHERE user_id=? AND "
+                "(full_name LIKE ? OR phone LIKE ? OR email LIKE ?)",
+                (user_id, like, like, like)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM members WHERE user_id=? ORDER BY full_name",
+                (user_id,)).fetchall()
+        members = [_enrich_member(conn, r) for r in rows]
+
+        def sort_key(m):
+            lv = m.get("last_visit") or "0000-01-01"
+            try:
+                ordinal = datetime.strptime(lv[:10], "%Y-%m-%d").date().toordinal()
+            except ValueError:
+                ordinal = 0
+            return (0 if m["is_active"] else 1,
+                    0 if m["visited_today"] else 1,
+                    -ordinal,
+                    m["full_name"])
+
+        members.sort(key=sort_key)
+        return members
+    finally:
+        conn.close()
+
+
+def get_member(user_id, member_id, with_visits=True):
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM members WHERE id=? AND user_id=?",
+                           (member_id, user_id)).fetchone()
+        if not row:
+            return None
+        return _enrich_member(conn, row, with_visits=with_visits)
+    finally:
+        conn.close()
+
+
+def save_member(user_id, member_id, full_name, email, phone, gender,
+                birth_date, subscription_start, paid_until, notes):
+    full_name = (full_name or "").strip()
+    if not full_name:
+        return False, "الاسم الكامل للعضو مطلوب."
+    phone = (phone or "").strip()
+    if phone:
+        phone = normalize_phone(phone)
+        if not is_valid_phone(phone):
+            return False, "رقم هاتف العضو غير صحيح. أدخل رقماً من 10 أرقام مثل 0551234567."
+    if gender not in ("male", "female"):
+        gender = ""
+    subscription_start = _clean_date(subscription_start) or date.today().isoformat()
+    paid_until = _clean_date(paid_until)
+    birth_date = _clean_date(birth_date)
+    conn = get_db()
+    try:
+        if member_id:
+            cur = conn.execute(
+                "UPDATE members SET full_name=?, email=?, phone=?, gender=?, birth_date=?, "
+                "subscription_start=?, paid_until=?, notes=? WHERE id=? AND user_id=?",
+                (full_name, (email or "").strip(), phone, gender, birth_date,
+                 subscription_start, paid_until, (notes or "").strip(),
+                 member_id, user_id))
+            conn.commit()
+            if cur.rowcount == 0:
+                return False, "العضو غير موجود."
+            return True, "تم تحديث بيانات العضو بنجاح."
+        conn.execute(
+            "INSERT INTO members (user_id, full_name, email, phone, gender, birth_date, "
+            "subscription_start, paid_until, notes) VALUES (?,?,?,?,?,?,?,?,?)",
+            (user_id, full_name, (email or "").strip(), phone, gender, birth_date,
+             subscription_start, paid_until, (notes or "").strip()))
+        conn.commit()
+        return True, "تمت إضافة العضو بنجاح."
+    finally:
+        conn.close()
+
+
+def delete_member(user_id, member_id):
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM member_visits WHERE member_id=? AND user_id=?",
+                     (member_id, user_id))
+        cur = conn.execute("DELETE FROM members WHERE id=? AND user_id=?",
+                           (member_id, user_id))
+        conn.commit()
+        if cur.rowcount == 0:
+            return False, "العضو غير موجود."
+        return True, "تم حذف العضو."
+    finally:
+        conn.close()
+
+
+def renew_subscription(user_id, member_id):
+    """تجديد الاشتراك شهراً: من تاريخ الانتهاء إن كان سارياً، وإلا من اليوم."""
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM members WHERE id=? AND user_id=?",
+                           (member_id, user_id)).fetchone()
+        if not row:
+            return False, "العضو غير موجود."
+        today = date.today()
+        until = None
+        try:
+            until = datetime.strptime((row["paid_until"] or "")[:10], "%Y-%m-%d").date()
+        except ValueError:
+            until = None
+        base = until if (until and until >= today) else today
+        new_until = base + timedelta(days=30)
+        start = (row["subscription_start"] or "").strip() or today.isoformat()
+        conn.execute(
+            "UPDATE members SET paid_until=?, subscription_start=? WHERE id=? AND user_id=?",
+            (new_until.isoformat(), start, member_id, user_id))
+        conn.commit()
+        return True, "تم تجديد الاشتراك بنجاح."
+    finally:
+        conn.close()
+
+
+def record_visit(user_id, member_id):
+    """تسجيل حضور العضو اليوم (تدريب)."""
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT id FROM members WHERE id=? AND user_id=?",
+                           (member_id, user_id)).fetchone()
+        if not row:
+            return False, "العضو غير موجود."
+        conn.execute(
+            "INSERT INTO member_visits (member_id, user_id, visit_date) VALUES (?,?,?)",
+            (member_id, user_id, date.today().isoformat()))
+        conn.commit()
+        return True, "تم تسجيل حضور العضو اليوم."
     finally:
         conn.close()

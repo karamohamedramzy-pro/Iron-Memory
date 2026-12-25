@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ t('finances') }} - {{ t('app_name') }}{% endblock %}
+{% block title %}{{ t('finances_title') }} - {{ t('app_name') }}{% endblock %}
 {% block content %}
 <div class="services-toolbar">
   <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
@@ -8,70 +8,54 @@
 <div class="services-layout" id="servicesLayout">
   {% include "services_sidebar.html" %}
   <div class="services-main">
-<div class="page-head">
-  <div>
-    <h1>&#128176; {{ t('finances_title') }}</h1>
-    <p class="muted">{{ t('finances_subtitle') }}</p>
-  </div>
-</div>
+    <div class="page-head">
+      <div>
+        <h1>&#128176; {{ t('finances_title') }}</h1>
+        <p class="muted">{{ t('finances_subtitle') }}</p>
+      </div>
+      <a class="btn btn-accent" href="{{ url_for('services.finance_new') }}">&#10133; {{ t('add_transaction') }}</a>
+    </div>
 
-<div class="cards-grid">
-  <div class="stat-card"><div class="stat-label">{{ t('today_income_card') }}</div><div class="stat-value text-income">{{ "%.2f"|format(summary.today_income) }} {{ t('currency') }}</div></div>
-  <div class="stat-card"><div class="stat-label">{{ t('today_expenses_card') }}</div><div class="stat-value text-expense">{{ "%.2f"|format(summary.today_expense) }} {{ t('currency') }}</div></div>
-  <div class="stat-card"><div class="stat-label">{{ t('today_net_card') }}</div><div class="stat-value">{{ "%.2f"|format(summary.today_balance) }} {{ t('currency') }}</div></div>
-  <div class="stat-card"><div class="stat-label">{{ t('month_net_card') }}</div><div class="stat-value {% if summary.month_balance >= 0 %}text-income{% else %}text-expense{% endif %}">{{ "%.2f"|format(summary.month_balance) }} {{ t('currency') }}</div><div class="stat-sub">{{ t('income_word') }} {{ "%.2f"|format(summary.month_income) }} &middot; {{ t('expenses_word') }} {{ "%.2f"|format(summary.month_expense) }}</div></div>
-</div>
+    <div class="cards-grid today-cards">
+      <div class="stat-card"><div class="stat-label">{{ t('today_income_card') }}</div><div class="stat-value text-income">{{ "%.2f"|format(summary.today_income) }} {{ t('currency') }}</div></div>
+      <div class="stat-card"><div class="stat-label">{{ t('today_expenses_card') }}</div><div class="stat-value text-expense">{{ "%.2f"|format(summary.today_expense) }} {{ t('currency') }}</div></div>
+      <div class="stat-card"><div class="stat-label">{{ t('today_net_card') }}</div><div class="stat-value {% if summary.today_balance >= 0 %}text-income{% else %}text-expense{% endif %}">{{ "%.2f"|format(summary.today_balance) }} {{ t('currency') }}</div></div>
+    </div>
 
-<section class="panel">
-  <h2>{% if editing %}{{ t('edit_transaction') }}{% else %}{{ t('add_transaction') }}{% endif %}</h2>
-  <form action="{{ url_for('services.finances_save') }}" method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-    {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
-    <div class="form-row">
-      <div class="form-group">
-        <label for="type">{{ t('type_label') }} *</label>
-        <select id="type" name="type">
-          <option value="expense" {% if editing and editing.type == 'expense' %}selected="selected"{% endif %}>{{ t('expense_option') }}</option>
-          <option value="income" {% if editing and editing.type == 'income' %}selected="selected"{% endif %}>{{ t('income_option') }}</option>
-        </select>
-      </div>
-      <div class="form-group grow">
-        <label for="title">{{ t('title_label') }} *</label>
-        <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="{{ t('title_ph') }}" />
-      </div>
-      <div class="form-group">
-        <label for="amount">{{ t('amount_label') }} *</label>
-        <input type="number" id="amount" name="amount" required="required" step="any" min="0" value="{{ editing.amount if editing else '' }}" placeholder="0.00" />
+    <div class="month-net-bar">
+      <button type="button" class="btn btn-secondary" id="monthNetToggle" aria-expanded="{% if month_data %}true{% else %}false{% endif %}">&#128197; {{ t('month_net_btn') }}</button>
+      <div id="monthNetPanel" class="month-net-panel {% if month_data %}open{% endif %}">
+        <form action="{{ url_for('services.finances') }}" method="get" class="month-net-form">
+          <label for="monthInput">{{ t('select_month_label') }}</label>
+          <input type="month" id="monthInput" name="month" value="{{ month_param or today[:7] }}" />
+          <input type="submit" value="{{ t('view_month_btn') }}" class="btn btn-primary btn-small" />
+        </form>
+        {% if month_data %}
+        <div class="month-net-result">
+          <strong>{{ t('month_net_for') }} {{ month_data.month }}:</strong>
+          <span class="text-income">+ {{ "%.2f"|format(month_data.income) }} {{ t('currency') }}</span>
+          &middot;
+          <span class="text-expense">- {{ "%.2f"|format(month_data.expense) }} {{ t('currency') }}</span>
+          &middot;
+          <strong class="{% if month_data.balance >= 0 %}text-income{% else %}text-expense{% endif %}">{{ "%.2f"|format(month_data.balance) }} {{ t('currency') }}</strong>
+        </div>
+        {% endif %}
       </div>
     </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label for="category">{{ t('category_label') }}</label>
-        <input type="text" id="category" name="category" value="{{ editing.category if editing else 'عام' }}" placeholder="{{ t('category_ph2') }}" />
-      </div>
-      <div class="form-group">
-        <label for="date">{{ t('date_label') }} *</label>
-        <input type="date" id="date" name="date" required="required" value="{{ editing.date if editing else today }}" />
-      </div>
-      <div class="form-group grow">
-        <label for="note">{{ t('note_label') }}</label>
-        <input type="text" id="note" name="note" value="{{ editing.note if editing else '' }}" placeholder="{{ t('optional_note_ph') }}" />
-      </div>
-    </div>
-    <div class="form-actions">
-      <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_movement_btn') }}{% endif %}" class="btn btn-primary" />
-      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('services.finances') }}">{{ t('cancel_edit') }}</a>{% endif %}
-    </div>
-  </form>
-</section>
+
+    <form action="{{ url_for('services.finances') }}" method="get" class="search-bar">
+      <input type="text" name="q" value="{{ q }}" placeholder="{{ t('search_finances_ph') }}" aria-label="{{ t('search_btn') }}" />
+      {% if type_filter != 'all' %}<input type="hidden" name="type" value="{{ type_filter }}" />{% endif %}
+      <input type="submit" value="&#128269; {{ t('search_btn') }}" class="btn btn-primary" />
+    </form>
 
 <section class="panel">
   <div class="panel-head-row">
     <h2>{{ t('review_transactions') }} ({{ transactions|length }})</h2>
     <div class="filter-links">
-      <a href="{{ url_for('services.finances', type='all') }}" class="{% if type_filter == 'all' %}active{% endif %}">{{ t('filter_all') }}</a>
-      <a href="{{ url_for('services.finances', type='income') }}" class="{% if type_filter == 'income' %}active{% endif %}">{{ t('filter_income') }}</a>
-      <a href="{{ url_for('services.finances', type='expense') }}" class="{% if type_filter == 'expense' %}active{% endif %}">{{ t('filter_expenses') }}</a>
+      <a href="{{ url_for('services.finances', type='all', q=q) }}" class="{% if type_filter == 'all' %}active{% endif %}">{{ t('filter_all') }}</a>
+      <a href="{{ url_for('services.finances', type='income', q=q) }}" class="{% if type_filter == 'income' %}active{% endif %}">{{ t('filter_income') }}</a>
+      <a href="{{ url_for('services.finances', type='expense', q=q) }}" class="{% if type_filter == 'expense' %}active{% endif %}">{{ t('filter_expenses') }}</a>
     </div>
   </div>
   {% if transactions %}
@@ -91,7 +75,7 @@
         <td class="muted">{{ tx.note or '' }}</td>
         <td>
           <span class="item-actions nowrap">
-            <a class="btn btn-secondary btn-small" href="{{ url_for('services.finances', edit=tx.id) }}">{{ t('edit_btn') }}</a>
+            <a class="btn btn-secondary btn-small" href="{{ url_for('services.finance_edit', tx_id=tx.id) }}">{{ t('edit_btn') }}</a>
             <form action="{{ url_for('services.finances_delete', tx_id=tx.id) }}" method="post" class="inline-form confirm-delete">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger btn-small" />
