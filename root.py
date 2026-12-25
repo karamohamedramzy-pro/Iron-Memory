@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
 """الصفحات الجذرية: الصفحة الرئيسية (/)، صفحة الخدمات (/services)،
-وصفحة من نحن (/about) مع دليل الاستعمال ورمز QR لرابط التطبيق."""
+وصفحة من نحن (/about) مع دليل الاستعمال."""
 
 from datetime import date
 from pathlib import Path
 
-from flask import (Blueprint, Response, render_template, request, send_file,
-                   session, url_for)
+from flask import Blueprint, render_template, send_file, session
 
 import media_service
-import qr_service
 from i18n import current_lang
 import service
 import utils
@@ -54,26 +52,8 @@ def services():
 
 @bp.route("/about")
 def about():
-    # صفحة عامة (دون دخول): الرابط الحالي للتطبيق يُمرَّر لعرضه في
-    # حقل النسخ تحت رمز QR (نفس الرابط المشفّر في الرمز تماماً).
-    return render_template(
-        "about.html",
-        app_url=url_for("root.dashboard", _external=True))
-
-
-@bp.route("/about/qr")
-def about_qr():
-    # رمز QR لرابط يمكن تعديله في خانة الصفحة (معامل url اختياري):
-    # الافتراضي رابط التطبيق من عنوان الطلب الحالي، وإذا عُدّل الرابط
-    # في الخانة يولَّد الرمز من القيمة الجديدة مباشرة.
-    target = (request.args.get("url") or "").strip()
-    if not (target.startswith(("http://", "https://")) and len(target) <= 300
-            and not any(c.isspace() for c in target)):
-        target = url_for("root.dashboard", _external=True)
-    svg = qr_service.make_qr_svg(target)
-    if svg is None:
-        return "QR unavailable.", 503
-    return Response(svg, mimetype="image/svg+xml")
+    # صفحة عامة (دون دخول)
+    return render_template("about.html")
 
 
 @bp.route("/about/guide")

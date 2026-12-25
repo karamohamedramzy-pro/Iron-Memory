@@ -20,13 +20,6 @@
   "about_lead": "Une application web locale pratique pour les coachs de musculation et les propriétaires de salles : vos notes, votre argent, vos dates importantes, et les photos & vidéos d'entraînement — le tout organisé au même endroit, sur votre propre appareil.",
   "about_opensource_text": "Le code source de l'application est ouvert : vous pouvez le consulter, le lancer et le modifier sur votre appareil. Essayez la version d'essai actuelle avec le compte démo (demo / 123456).",
   "about_opensource_title": "Un projet open source",
-  "about_qr_alt": "QR code du lien de l'application",
-  "about_qr_copied": "Lien copié avec succès !",
-  "about_qr_copy_btn": "Copier le lien",
-  "about_qr_copy_fail": "La copie automatique a échoué — sélectionnez le lien et copiez-le manuellement.",
-  "about_qr_local_note": "Remarque : le code est généré directement à partir du lien dans le champ ci-dessous. Lorsque la version personnalisée sera publiée en ligne, vous trouverez ici le lien permanent du site prêt à l'emploi.",
-  "about_qr_text": "Scannez ce code avec l'appareil photo de votre téléphone et l'application s'ouvre directement sur le téléphone. Vous pouvez aussi modifier le lien dans le champ ci-dessous pour y mettre le lien correct qui fonctionne chez vous, puis le copier en un clic et l'envoyer à qui vous voulez via WhatsApp ou n'importe quel réseau social.",
-  "about_qr_title": "Ouvrez l'application depuis votre téléphone",
   "about_trial_text": "Attention : le projet est actuellement en phase d'essai, et la version actuelle est locale — elle fonctionne sur votre appareil ou votre réseau local.",
   "about_what_text": "« Iron Memory » est un programme simple pour gérer le quotidien de votre salle : écrivez des notes (magasin de compléments, salle de sport, ou autre chose), suivez les revenus et dépenses du jour, et enregistrez vos dates importantes avec un compte à rebours vous indiquant le nombre de jours restants. Toutes les données sont stockées localement dans une base SQLite sur votre appareil, et vous pouvez aussi afficher photos d'exercices et vidéos d'entraînement sur un second écran dans la salle.",
   "about_what_title": "Qu'est-ce que cette application et à quoi sert-elle ?",
@@ -340,7 +333,6 @@
   "visits_total_label": "Visites Totales",
   "week_word": "Semaine",
   "weeks_left": "semaines restantes",
-  "welcome_back": "Bon retour",
   "write_actions": "Vous pouvez modifier — suppression et partage réservés au propriétaire",
   "years_word": "ans"
 }

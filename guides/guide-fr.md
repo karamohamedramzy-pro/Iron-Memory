@@ -192,21 +192,6 @@ Ensuite, dans l'ordre :
   permanence, puis suivre l'explication sur la page de
   synchronisation elle-même.
 
-## Ouvrir l'application depuis votre téléphone 📱
-
-- Sur la page **« À propos »**, vous trouverez un code et,
-  en dessous, un champ contenant le lien de l'application.
-- **Scannez le code avec l'appareil photo de votre
-  téléphone** et l'application s'ouvre directement sur le
-  téléphone (le téléphone doit être sur le même réseau
-  Wi‑Fi que l'appareil qui fait tourner l'application,
-  tant que la version est locale).
-- Le champ est modifiable : tapez le lien correct qui
-  fonctionne chez vous et le code se met à jour
-  immédiatement. Puis copiez le lien en un clic et
-  envoyez-le à qui vous voulez via WhatsApp ou n'importe
-  quel réseau social.
-
 ## La version personnalisée du projet
 
 - Iron Memory est un **projet open source** : vous pouvez
@@ -240,10 +225,6 @@ Sur votre propre appareil. Faites régulièrement une copie
 de sauvegarde de vos données depuis la page
 « Synchronisation externe » et gardez-la en lieu sûr.
 
-**Comment ouvrir l'application depuis mon téléphone ?**
-Ouvrez la page « À propos » et scannez le code qui s'y
-trouve avec l'appareil photo du téléphone, tant que le
-téléphone est sur le même réseau Wi‑Fi.
 
 ---
 

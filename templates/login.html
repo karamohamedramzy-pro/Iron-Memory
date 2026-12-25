@@ -3,7 +3,7 @@
 {% block content %}
 <div class="auth-box">
   <div class="auth-icon">&#128274;</div>
-  <h1>{{ t('welcome_back') }}</h1>
+  <h1>{{ t('login_btn') }}</h1>
   <p class="muted">{{ t('login_subtitle') }}</p>
   <form action="{{ url_for('auth.login') }}" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />

@@ -73,47 +73,44 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn("من نحن", resp.get_data(as_text=True))
 
-    # --- صفحة من نحن: عناوين وسط + QR قابل للتعديل + دليل PDF (مع الأعضاء) ---
-    def test_about_qr_and_guide(self):
+    # --- صفحة من نحن والدليل (مع الأعضاء، دون أي جزء QR) + عنوان الدخول ---
+    def test_about_page_and_guide(self):
+        # عنوان صفحة الدخول «تسجيل الدخول» ولا أثر لـ«مرحباً بعودتك»
+        login = self.client.get("/login")
+        self.assertEqual(login.status_code, 200)
+        login_body = login.get_data(as_text=True)
+        self.assertIn("<h1>تسجيل الدخول</h1>", login_body)
+        self.assertNotIn("مرحباً بعودتك", login_body)
+        # الصفحة: العناوين دون «الجزء»، بند الأعضاء باقٍ، لا قسم هاتف/QR
         page = self.client.get("/about")
         self.assertEqual(page.status_code, 200)
         body = page.get_data(as_text=True)
-        # صورة التطبيق + العناوين دون بادئة «الجزء» + بند الأعضاء في الأول
         self.assertIn("about-app.jpg", body)
         self.assertIn("ما هو التطبيق وما مهمته؟", body)
-        self.assertIn("افتح التطبيق من هاتفك", body)
         self.assertIn("المبرمج والتواصل", body)
         self.assertNotIn("الجزء الأول", body)
+        self.assertNotIn("افتح التطبيق من هاتفك", body)
         self.assertNotIn("Running on", body)
+        self.assertNotIn('id="qrImg"', body)
+        self.assertNotIn('id="appLinkInput"', body)
         self.assertIn("الأعضاء: سجل المشتركين", body)
         self.assertIn("Ramzy Kara", body)
         self.assertIn("https://link.me/ramzy_kara", body)
         self.assertIn("https://discord.gg/tGUN4NjsU", body)
-        # أيقونتا التواصل بجانب بعضهما
         self.assertIn('class="dev-icon-btn"', body)
         self.assertIn('class="dev-icon-btn discord"', body)
-        # زرّا قراءة الدليل وتحميله + خانة رابط قابلة للتعديل + صورة QR
         self.assertIn('href="/about/guide"', body)
         self.assertIn('href="/about/guide/download"', body)
-        self.assertIn('id="appLinkInput"', body)
-        self.assertNotIn('id="appLinkInput" readonly', body)
-        self.assertIn('id="copyAppLinkBtn"', body)
-        self.assertIn('id="qrImg"', body)
-        # رمز QR يُولَّد كـ SVG (من الرابط الافتراضي ومن رابط معدّل)
-        qr = self.client.get("/about/qr")
-        self.assertEqual(qr.status_code, 200)
-        self.assertIn("image/svg+xml", qr.content_type)
-        self.assertIn("<svg", qr.get_data(as_text=True))
-        qr2 = self.client.get("/about/qr?url=https%3A%2F%2Fexample.com%2Fapp")
-        self.assertEqual(qr2.status_code, 200)
-        self.assertIn("<svg", qr2.get_data(as_text=True))
-        # صفحة قراءة الدليل بلغة الواجهة وتشمل قسم الأعضاء ودون خطوات تشغيل
+        # مسار QR لم يعد موجوداً أصلاً
+        self.assertEqual(self.client.get("/about/qr").status_code, 404)
+        # الدليل بلغة الواجهة ويشمل الأعضاء ودون قسم الهاتف ودون خطوات تشغيل
         guide = self.client.get("/about/guide")
         self.assertEqual(guide.status_code, 200)
         guide_body = guide.get_data(as_text=True)
         self.assertIn("دليل استعمال", guide_body)
         self.assertIn("الأعضاء والاشتراكات", guide_body)
         self.assertIn("guide-content", guide_body)
+        self.assertNotIn("امسح الرمز", guide_body)
         self.assertNotIn("خطوات التشغيل", guide_body)
         # تحميل الدليل بصيغة PDF كمرفق ويشمل الأعضاء أيضاً
         dl = self.client.get("/about/guide/download")
@@ -215,11 +212,11 @@ class IronMemoryTestCase(unittest.TestCase):
         resp = self.client.get("/set-language/en?next=/login", follow_redirects=True)
         body = resp.get_data(as_text=True)
         self.assertIn('dir="ltr"', body)
-        self.assertIn("Welcome Back", body)
+        self.assertIn("<h1>Login</h1>", body)
         resp = self.client.get("/set-language/fr?next=/login", follow_redirects=True)
         body = resp.get_data(as_text=True)
         self.assertIn('lang="fr"', body)
-        self.assertIn("Bon retour", body)
+        self.assertIn("<h1>Connexion</h1>", body)
 
     # --- API والأخطاء ---
     def test_api_health_and_data_requires_token(self):
