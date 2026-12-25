@@ -2,7 +2,6 @@
 """اختبارات تلقائية للذاكرة الحديدية — تشغيل: python -m unittest discover -s tests -v
 تعتمد قاعدة بيانات SQLite مؤقتة معزولة لكل اختبار (لا تمس data.db الحقيقية)."""
 
-import io
 import re
 import sqlite3
 import tempfile
