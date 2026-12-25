@@ -2,7 +2,7 @@
 """طبقة الخدمات / المنطق التجاري: كل عمليات الملاحظات والمالية والأحداث ولوحة التحكم.
 المتحكمات (routes) تبقى رفيعة وتستدعي هذه الدوال فقط."""
 
-from datetime import date, datetime
+from datetime import date
 
 from database import get_db
 from utils import days_remaining, is_valid_phone, normalize_phone, render_markdown
