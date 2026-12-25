@@ -49,15 +49,6 @@
   }
   restartAuto();
 
-  var changeBtn = document.getElementById('heroChangeBtn');
-  if (changeBtn) {
-    changeBtn.addEventListener('click', function () {
-      if (videoOn && videoBtn) videoBtn.click();
-      show(index + 1);
-      restartAuto();
-    });
-  }
-
   if (video && videoBtn) {
     var videoLabel = videoBtn.getAttribute('data-video-label') || 'Background Video';
     var stopLabel = videoBtn.getAttribute('data-stop-label') || 'Stop Video';

@@ -101,6 +101,8 @@ class IronMemoryTestCase(unittest.TestCase):
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn("الصفحة الرئيسية", home)
         self.assertIn('id="heroClock"', home)
+        self.assertIn('id="heroMediaFile"', home)      # زر تغيير الصورة = تحميل من الجهاز
+        self.assertNotIn("home-head", home)             # العنوان القديم أُزيل نهائياً
         self.assertIn("تغيير الصورة", home)
         self.assertIn("hero.mp4", home)
         services = self.client.get("/services").get_data(as_text=True)
@@ -305,6 +307,7 @@ class IronMemoryTestCase(unittest.TestCase):
             payload = self.client.get("/display/data").get_json()
             self.assertIsNotNone(payload["video"])
             self.assertTrue(payload["video"]["url"].endswith(".mp4"))
+            self.assertEqual(len(payload["videos"]), 1)  # قائمة تشغيل مرتبة للعرض المتسلسل
             token = self.csrf(self.client, "/")
             self.client.post(f"/display/video/{payload['video']['id']}/activate",
                              data={"csrf_token": token}, follow_redirects=True)

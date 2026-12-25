@@ -21,7 +21,9 @@ def dashboard():
     return render_template("dashboard.html", stats=stats, upcoming=upcoming,
                            recent_tx=recent_tx, today=date.today(),
                            media_images=images, media_videos=videos,
-                           display_settings=media_service.get_display_settings(uid))
+                           display_settings=media_service.get_display_settings(uid),
+                           latest_notes=service.get_latest_notes(uid, limit=3),
+                           note_categories=service.NOTE_CATEGORIES)
 
 
 @bp.route("/services")

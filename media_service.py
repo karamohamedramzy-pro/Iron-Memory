@@ -224,6 +224,10 @@ def get_display_payload(user_id):
             "id": m["id"], "name": m["original_name"],
             "url": url_for("static", filename="uploads/images/" + m["filename"]),
         } for m in images],
+        "videos": [{
+            "id": m["id"], "name": m["original_name"],
+            "url": url_for("static", filename="uploads/videos/" + m["filename"]),
+        } for m in videos],
         "video": ({
             "id": active_video["id"], "name": active_video["original_name"],
             "url": url_for("static", filename="uploads/videos/" + active_video["filename"]),

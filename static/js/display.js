@@ -1,5 +1,8 @@
-// الشاشة الثانية: تعرض الصور بالتناوب كل 10 ثوانٍ أو الفيديو المختار،
-// وتتحدث مباشرة (كل 3 ثوانٍ) عندما يغير المدرب الترتيب أو يضيف/يحذف من النافذة الرئيسية.
+// الشاشة الثانية: وضعان للعرض يتحكم بهما المدرب من الصفحة الرئيسية،
+// وتتحدث مباشرة (كل 3 ثوانٍ) عندما يغيّر الترتيب أو يضيف/يحذف ملفات:
+//   - الصور: تتبدل كل 10 ثوانٍ بالترتيب المختار.
+//   - الفيديو: يُشغَّل كاملاً حتى نهايته (لا يُتخطى أبداً بالوقت)،
+//     ثم ينتقل تلقائياً إلى الفيديو الذي بعده في قائمة التشغيل.
 (function () {
   var stage = document.getElementById('displayStage');
   var img = document.getElementById('displayImg');
@@ -9,14 +12,27 @@
   var fsBtn = document.getElementById('displayFsBtn');
   if (!stage || !img || !video) return;
 
-  var state = {
-    mode: 'images', images: [], idx: 0, seconds: 10,
-    videoUrl: null, timer: null, dataKey: '', videoActive: false,
+  var S = {
+    mode: 'images',
+    images: [],          // قائمة الصور مرتبة
+    videos: [],          // قائمة تشغيل الفيديوهات مرتبة
+    seconds: 10,         // مدة بقاء كل صورة (ثوانٍ) — من الخادم
+    imgIndex: 0,
+    videoIndex: 0,
+    currentVideoId: null,
+    soundOn: false,      // هل فعّل المستخدم الصوت بالضغط؟
+    timer: null,         // مؤقت تبديل الصور فقط (لا يمسّ الفيديو)
+    dataKey: '',
+    showingVideo: false,
   };
 
+  function stopImageTimer() {
+    if (S.timer) { clearInterval(S.timer); S.timer = null; }
+  }
+
   function showEmpty() {
-    stopTimer();
-    state.videoActive = false;
+    stopImageTimer();
+    S.showingVideo = false;
     video.pause();
     video.classList.remove('active');
     img.classList.remove('active');
@@ -24,83 +40,114 @@
     hint.classList.add('hidden');
   }
 
-  function stopTimer() {
-    if (state.timer) { clearInterval(state.timer); state.timer = null; }
-  }
-
+  // ---------- الصور ----------
   function showSlide(i) {
-    if (!state.images.length) return;
-    state.idx = ((i % state.images.length) + state.images.length) % state.images.length;
-    img.classList.add('fade-out');
-    var target = state.images[state.idx];
+    if (!S.images.length) return;
+    S.imgIndex = ((i % S.images.length) + S.images.length) % S.images.length;
+    var target = S.images[S.imgIndex];
     var pre = new Image();
     pre.onload = function () {
       img.src = target.url;
-      img.classList.remove('fade-out');
       img.classList.add('active');
     };
-    pre.onerror = function () { img.classList.remove('fade-out'); };
+    pre.onerror = function () { /* صورة مكسورة: نتخطاها في الدورة التالية */ };
     pre.src = target.url;
   }
 
   function startSlideshow() {
-    stopTimer();
-    if (!state.images.length) return;
-    state.timer = setInterval(function () { showSlide(state.idx + 1); }, state.seconds * 1000);
+    stopImageTimer();
+    if (!S.images.length) return;
+    S.timer = setInterval(function () { showSlide(S.imgIndex + 1); }, S.seconds * 1000);
   }
 
-  function applyVideoData(v) {
+  function applyImages(list) {
+    empty.style.display = 'none';
+    S.showingVideo = false;
+    video.pause();
+    video.classList.remove('active');
+    hint.classList.add('hidden');
+    S.images = list;
+    list.slice(0, 4).forEach(function (it) { var im = new Image(); im.src = it.url; });
+    if (S.imgIndex >= list.length) S.imgIndex = 0;
+    showSlide(S.imgIndex);
+    startSlideshow();
+  }
+
+  // ---------- الفيديو: تشغيل كامل ثم التالي ----------
+  function playVideoAt(index) {
+    if (!S.videos.length) { showEmpty(); return; }
+    S.videoIndex = ((index % S.videos.length) + S.videos.length) % S.videos.length;
+    var current = S.videos[S.videoIndex];
+    S.currentVideoId = current.id;
+    S.showingVideo = true;
+    stopImageTimer();
     empty.style.display = 'none';
     img.classList.remove('active');
-    if (state.videoUrl !== v.url) {
-      video.src = v.url;
-      state.videoUrl = v.url;
+
+    if (video.dataset.mediaId !== String(current.id)) {
+      video.src = current.url;
+      video.dataset.mediaId = String(current.id);
       video.load();
+    } else {
+      video.currentTime = 0;
     }
     video.classList.add('active');
-    state.videoActive = true;
-    stopTimer();
-    // محاولة تشغيل مع الصوت؛ إن منعه المتصفح نشغّله صامتاً ونُظهر تلميحاً
-    video.muted = false;
-    var p = video.play();
-    if (p && p.catch) {
-      p.catch(function () {
+
+    // نحاول مع الصوت إن كان المستخدم قد فعّله سابقاً، وإلا صامتاً مع تلميح
+    video.muted = !S.soundOn;
+    var played = video.play();
+    if (played && played.catch) {
+      played.catch(function () {
         video.muted = true;
         video.play().catch(function () { /* بانتظار تفاعل المستخدم */ });
         hint.classList.remove('hidden');
       });
     }
-    if (!video.paused) hint.classList.add('hidden');
+    updateHint();
   }
 
-  function applyImagesData(list) {
-    empty.style.display = 'none';
-    state.videoActive = false;
-    video.pause();
-    video.classList.remove('active');
-    hint.classList.add('hidden');
-    state.images = list;
-    list.slice(0, 4).forEach(function (it) { var im = new Image(); im.src = it.url; });
-    if (state.idx >= list.length) state.idx = 0;
-    showSlide(state.idx);
-    startSlideshow();
+  function updateHint() {
+    hint.classList.toggle('hidden', !(S.showingVideo && video.muted));
   }
 
+  // عند انتهاء الفيديو الحالي كاملاً: مرّر للفيديو الذي بعده في القائمة
+  video.addEventListener('ended', function () {
+    if (S.showingVideo && S.videos.length) playVideoAt(S.videoIndex + 1);
+  });
+
+  function applyVideos(list, activeId) {
+    var hadCurrent = S.videos.some(function (v) { return v.id === S.currentVideoId; });
+    S.videos = list;
+    // إن بقي الفيديو الحالي موجوداً بعد التحديث نكمل من عنده،
+    // وإلا نبدأ من الفيديو المفعَّل من اللوحة، أو الأول في القائمة
+    if (!hadCurrent || !S.currentVideoId) {
+      var startIdx = list.findIndex(function (v) { return v.id === activeId; });
+      S.videoIndex = startIdx >= 0 ? startIdx : 0;
+    } else {
+      S.videoIndex = list.findIndex(function (v) { return v.id === S.currentVideoId; });
+    }
+    if (!S.showingVideo || video.dataset.mediaId !== String(S.videos[S.videoIndex].id)) {
+      playVideoAt(S.videoIndex);
+    }
+  }
+
+  // ---------- تطبيق بيانات الخادم ----------
   function apply(data) {
     if (!data) return;
-    state.mode = data.mode || 'images';
-    state.seconds = data.seconds || 10;
-    var newKey = state.mode + '|' + (data.video ? data.video.url : '') + '|' +
-                 (data.images || []).map(function (i) { return i.id; }).join(',');
-    var changed = newKey !== state.dataKey;
-    state.dataKey = newKey;
+    S.mode = data.mode || 'images';
+    S.seconds = data.seconds || 10;
+    var images = data.images || [];
+    var videos = data.videos || (data.video ? [data.video] : []);
+    var activeId = data.video ? data.video.id : null;
+    var key = S.mode + '|' + images.map(function (i) { return i.id; }).join(',') + '|' +
+              videos.map(function (v) { return v.id; }).join(',') + '|' + activeId;
+    var changed = key !== S.dataKey;
+    S.dataKey = key;
 
-    if (state.mode === 'video' && data.video) {
-      if (changed || !state.videoActive) applyVideoData(data.video);
-    } else if (data.images && data.images.length) {
-      if (changed) applyImagesData(data.images);
-      else if (state.videoActive || !img.classList.contains('active')) applyImagesData(data.images);
-      else state.images = data.images;
+    if (S.mode === 'video' && videos.length) {
+      if (changed || !S.showingVideo) applyVideos(videos, activeId);
+    } else if (images.length) {
+      if (changed || S.showingVideo) applyImages(images);
     } else {
       showEmpty();
     }
@@ -114,12 +161,14 @@
   }
 
   stage.addEventListener('click', function () {
-    if (state.videoActive) {
-      video.muted = !video.muted;
-      hint.classList.toggle('hidden', !video.muted);
-      if (!video.muted) video.play().catch(function () { /* تجاهل */ });
-    } else if (state.images.length) {
-      showSlide(state.idx + 1);
+    if (S.showingVideo) {
+      // ضغطة على الشاشة أثناء الفيديو: تشغيل/كتم الصوت فقط، دون تخطي الفيديو
+      S.soundOn = !video.muted ? false : true;
+      video.muted = !S.soundOn;
+      if (S.soundOn) video.play().catch(function () { /* تجاهل */ });
+      updateHint();
+    } else if (S.images.length) {
+      showSlide(S.imgIndex + 1);
       startSlideshow();
     }
   });
