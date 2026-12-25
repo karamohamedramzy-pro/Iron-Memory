@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t('guide_page_title') }} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="panel guide-panel">
+  <div class="page-head">
+    <div>
+      <h1>&#128214; {{ t('guide_page_title') }}</h1>
+      <p class="muted">{{ t('about_guide_file_note') }}</p>
+    </div>
+    <div class="guide-actions">
+      <a class="btn btn-primary btn-small" href="{{ url_for('root.about_guide_download') }}">&#11015; {{ t('about_guide_download_btn') }}</a>
+      <a class="btn btn-ghost btn-small" href="{{ url_for('root.about') }}">{{ t('guide_back_about') }}</a>
+    </div>
+  </div>
+  <article class="md-content guide-content">{{ guide_html | safe }}</article>
+</div>
+{% endblock %}
