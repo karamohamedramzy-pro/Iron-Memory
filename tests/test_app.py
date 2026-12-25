@@ -73,43 +73,57 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn("من نحن", resp.get_data(as_text=True))
 
-    # --- صفحة من نحن: الأجزاء الثلاثة + QR + دليل الاستعمال (قراءة وتحميل) ---
+    # --- صفحة من نحن: عناوين وسط + QR قابل للتعديل + دليل PDF بثلاث لغات ---
     def test_about_qr_and_guide(self):
         page = self.client.get("/about")
         self.assertEqual(page.status_code, 200)
         body = page.get_data(as_text=True)
-        # صورة التطبيق + أجزاء الصفحة الثلاثة + روابط التواصل
+        # صورة التطبيق + العناوين (في المنتصف ودون بادئة «الجزء الأول»)
         self.assertIn("about-app.jpg", body)
-        self.assertIn("الجزء الأول", body)
-        self.assertIn("الجزء الثاني", body)
-        self.assertIn("الجزء الثالث", body)
+        self.assertIn("ما هو التطبيق وما مهمته؟", body)
+        self.assertIn("افتح التطبيق من هاتفك", body)
+        self.assertIn("المبرمج والتواصل", body)
+        self.assertNotIn("الجزء الأول", body)
+        # نسخة main للعامة: لا ذكر لكمال الأجسام ولا نص الطرفية
+        self.assertNotIn("كمال الأجسام", body)
+        self.assertNotIn("Running on", body)
         self.assertIn("Ramzy Kara", body)
         self.assertIn("https://link.me/ramzy_kara", body)
         self.assertIn("https://discord.gg/tGUN4NjsU", body)
-        # زرّا قراءة الدليل وتحميله وحقل نسخ الرابط تحت QR
+        # أيقونتا التواصل بجانب بعضهما
+        self.assertIn('class="dev-icon-btn"', body)
+        self.assertIn('class="dev-icon-btn discord"', body)
+        # زرّا قراءة الدليل وتحميله + خانة رابط قابلة للتعديل + صورة QR
         self.assertIn('href="/about/guide"', body)
         self.assertIn('href="/about/guide/download"', body)
         self.assertIn('id="appLinkInput"', body)
+        self.assertNotIn('id="appLinkInput" readonly', body)
         self.assertIn('id="copyAppLinkBtn"', body)
-        self.assertIn('id="copyMsg"', body)
-        # رمز QR يُولَّد كـ SVG من رابط التطبيق الحالي
+        self.assertIn('id="qrImg"', body)
+        # رمز QR يُولَّد كـ SVG (من الرابط الافتراضي ومن رابط معدّل)
         qr = self.client.get("/about/qr")
         self.assertEqual(qr.status_code, 200)
         self.assertIn("image/svg+xml", qr.content_type)
         self.assertIn("<svg", qr.get_data(as_text=True))
-        # صفحة قراءة الدليل تعرض المحتوى المنسق
+        qr2 = self.client.get("/about/qr?url=https%3A%2F%2Fexample.com%2Fapp")
+        self.assertEqual(qr2.status_code, 200)
+        self.assertIn("<svg", qr2.get_data(as_text=True))
+        # صفحة قراءة الدليل بلغة الواجهة ودون خطوات تشغيل
         guide = self.client.get("/about/guide")
         self.assertEqual(guide.status_code, 200)
         guide_body = guide.get_data(as_text=True)
         self.assertIn("دليل استعمال", guide_body)
-        self.assertIn("الذاكرة الحديدية", guide_body)
         self.assertIn("guide-content", guide_body)
-        # تحميل ملف الدليل (.md) كمرفق
+        self.assertNotIn("كمال الأجسام", guide_body)
+        self.assertNotIn("خطوات التشغيل", guide_body)
+        # تحميل الدليل بصيغة PDF كمرفق
         dl = self.client.get("/about/guide/download")
         self.assertEqual(dl.status_code, 200)
+        self.assertTrue(dl.content_type.startswith("application/pdf"))
         self.assertIn("attachment", dl.headers.get("Content-Disposition", ""))
-        self.assertIn("GUIDE.md", dl.headers.get("Content-Disposition", ""))
-        self.assertIn("الذاكرة الحديدية", dl.get_data(as_text=True))
+        self.assertIn("IronMemory-Guide-AR.pdf",
+                      dl.headers.get("Content-Disposition", ""))
+        self.assertEqual(dl.get_data()[:4], b"%PDF")
 
     def test_login_by_phone_and_logout_destroys_session(self):
         resp = self.login(self.client, "0550000000", "123456")  # هاتف demo

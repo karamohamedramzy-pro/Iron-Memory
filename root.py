@@ -5,20 +5,26 @@
 from datetime import date
 from pathlib import Path
 
-from flask import (Blueprint, Response, render_template, send_file, session,
-                   url_for)
+from flask import (Blueprint, Response, render_template, request, send_file,
+                   session, url_for)
 
 import media_service
 import qr_service
+from i18n import current_lang
 import service
 import utils
 from auth import login_required
 
 bp = Blueprint("root", __name__)
 
-# ملف دليل الاستعمال (Markdown) في جذر المشروع: يُقرأ ويُعرض في صفحة،
-# ويُحمَّل كما هو عند طلب التحميل.
-GUIDE_FILE = Path(__file__).resolve().parent / "GUIDE.md"
+# أدلة الاستعمال بثلاث لغات في مجلد guides/ (ملف نصي للقراءة في الصفحة
+# وملف PDF جاهز للتحميل لكل لغة).
+GUIDES_DIR = Path(__file__).resolve().parent / "guides"
+
+
+def _guide_file(suffix):
+    path = GUIDES_DIR / f"guide-{current_lang()}.{suffix}"
+    return path if path.exists() else GUIDES_DIR / f"guide-ar.{suffix}"
 
 
 @bp.route("/")
@@ -57,11 +63,16 @@ def about():
 
 @bp.route("/about/qr")
 def about_qr():
-    # رمز QR لرابط التطبيق الحالي (من عنوان الطلب): عند التشغيل
-    # المحلي يشير للرابط المحلي، وبعد النشر يشير تلقائياً للرابط الدائم.
-    svg = qr_service.make_qr_svg(url_for("root.dashboard", _external=True))
+    # رمز QR لرابط يمكن تعديله في خانة الصفحة (معامل url اختياري):
+    # الافتراضي رابط التطبيق من عنوان الطلب الحالي، وإذا عُدّل الرابط
+    # في الخانة يولَّد الرمز من القيمة الجديدة مباشرة.
+    target = (request.args.get("url") or "").strip()
+    if not (target.startswith(("http://", "https://")) and len(target) <= 300
+            and not any(c.isspace() for c in target)):
+        target = url_for("root.dashboard", _external=True)
+    svg = qr_service.make_qr_svg(target)
     if svg is None:
-        return "QR unavailable: install requirements (segno).", 503
+        return "QR unavailable.", 503
     return Response(svg, mimetype="image/svg+xml")
 
 
@@ -69,14 +80,15 @@ def about_qr():
 def about_guide():
     # قراءة دليل الاستعمال داخل المتصفح: نحوّل Markdown إلى HTML
     # آمن ونعرضه في صفحة مستقلة (المستخدمون لا يعرفون Markdown).
-    guide_text = GUIDE_FILE.read_text(encoding="utf-8")
+    guide_text = _guide_file("md").read_text(encoding="utf-8")
     return render_template("guide.html",
                            guide_html=utils.render_markdown(guide_text))
 
 
 @bp.route("/about/guide/download")
 def about_guide_download():
-    # تحميل ملف الدليل نفسه بصيغة .md.
-    return send_file(GUIDE_FILE, as_attachment=True,
-                     download_name="GUIDE.md",
-                     mimetype="text/markdown; charset=utf-8")
+    # تحميل دليل الاستعمال بصيغة PDF بلغة الواجهة المختارة حالياً.
+    lang = current_lang()
+    return send_file(_guide_file("pdf"), as_attachment=True,
+                     download_name=f"IronMemory-Guide-{lang.upper()}.pdf",
+                     mimetype="application/pdf")

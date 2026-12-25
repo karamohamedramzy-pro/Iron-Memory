@@ -3,7 +3,7 @@
 {% block content %}
 <div class="about-wrap">
 
-  <!-- المقدمة: صورة رمزية للتطبيق + تعريف مختصر + زرا الدليل -->
+  <!-- المقدمة: صورة التطبيق + تعريف مختصر + زرا قراءة الدليل وتحميله -->
   <section class="panel about-hero">
     <img class="about-img" src="{{ url_for('static', filename='images/about-app.jpg') }}" alt="{{ t('app_name') }}" />
     <h1>&#8505; {{ t('app_name') }}</h1>
@@ -15,7 +15,7 @@
     <p class="muted small">{{ t('about_guide_file_note') }}</p>
   </section>
 
-  <!-- الجزء الأول: ما هو التطبيق وما مهمته -->
+  <!-- ما هو التطبيق وما مهمته -->
   <section class="panel">
     <h2>{{ t('about_what_title') }}</h2>
     <p>{{ t('about_what_text') }}</p>
@@ -38,13 +38,13 @@
     </div>
   </section>
 
-  <!-- الجزء الثاني: رمز QR لفتح التطبيق من الهاتف + نسخ الرابط -->
+  <!-- فتح التطبيق من الهاتف: رمز QR من الرابط في الخانة أسفله + زر نسخ -->
   <section class="panel about-qr-box">
     <h2>{{ t('about_qr_title') }}</h2>
     <p>{{ t('about_qr_text') }}</p>
-    <p><img class="about-qr" src="{{ url_for('root.about_qr') }}" alt="{{ t('about_qr_alt') }}" /></p>
+    <p><img class="about-qr" id="qrImg" data-qr-base="{{ url_for('root.about_qr') }}" src="{{ url_for('root.about_qr') }}" alt="{{ t('about_qr_alt') }}" /></p>
     <div class="about-link-row">
-      <input type="text" id="appLinkInput" readonly="readonly" value="{{ app_url }}" />
+      <input type="text" id="appLinkInput" value="{{ app_url }}" />
       <button type="button" class="btn btn-primary" id="copyAppLinkBtn"
               data-ok="{{ t('about_qr_copied') }}" data-fail="{{ t('about_qr_copy_fail') }}">&#128203; {{ t('about_qr_copy_btn') }}</button>
     </div>
@@ -52,17 +52,20 @@
     <p class="muted small">{{ t('about_qr_local_note') }}</p>
   </section>
 
-  <!-- الجزء الثالث: المبرمج والتواصل -->
+  <!-- المبرمج والتواصل: أيقونتان بجانب بعضهما -->
   <section class="panel">
     <h2>{{ t('about_dev_title') }}</h2>
-    <p><strong>{{ t('about_dev_name') }}</strong></p>
-    <p>{{ t('about_dev_follow') }}</p>
-    <div class="about-dev-links">
-      <a class="btn btn-primary" href="https://link.me/ramzy_kara" target="_blank" rel="noopener">&#128279; {{ t('about_dev_linkme_btn') }}</a>
-    </div>
-    <p>{{ t('about_dev_discord_text') }}</p>
-    <div class="about-dev-links">
-      <a class="btn btn-ghost" href="https://discord.gg/tGUN4NjsU" target="_blank" rel="noopener">&#128172; {{ t('about_dev_discord_btn') }}</a>
+    <p class="about-center"><strong>{{ t('about_dev_name') }}</strong></p>
+    <p class="about-center muted">{{ t('about_dev_follow') }}</p>
+    <div class="dev-icons-row">
+      <a class="dev-icon-btn" href="https://link.me/ramzy_kara" target="_blank" rel="noopener" aria-label="{{ t('about_dev_linkme_btn') }}">
+        <span class="dev-icon-circle">&#128279;</span>
+        <span>{{ t('about_dev_linkme_btn') }}</span>
+      </a>
+      <a class="dev-icon-btn discord" href="https://discord.gg/tGUN4NjsU" target="_blank" rel="noopener" aria-label="{{ t('about_dev_discord_btn') }}">
+        <span class="dev-icon-circle">&#128172;</span>
+        <span>{{ t('about_dev_discord_btn') }}</span>
+      </a>
     </div>
   </section>
 

@@ -1,0 +1,4 @@
+Name: segno
+Version: 1.6.6
+Author-email: Lars Heuer <heuer@semagia.com>
+License-File: LICENSE

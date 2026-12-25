@@ -187,8 +187,13 @@ a.count-link:hover { text-decoration: none; box-shadow: 0 4px 16px rgba(15,23,42
 .about-link-row { display: flex; gap: 8px; max-width: 640px; margin: 10px auto 0; }
 .about-link-row input { flex: 1; min-width: 0; direction: ltr; text-align: left; }
 .about-copy-msg { min-height: 1.5em; margin: 6px 0 0; color: #15803d; font-weight: 700; }
-.about-dev-links { display: flex; flex-direction: column; }
-.about-dev-links .btn { align-self: flex-start; }
+.about-wrap h2 { text-align: center; }
+.about-center { text-align: center; }
+.dev-icons-row { display: flex; gap: 34px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.dev-icon-btn { display: flex; flex-direction: column; align-items: center; gap: 7px; text-decoration: none; color: #1e293b; font-weight: 700; }
+.dev-icon-circle { width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 33px; background: #eef6ff; border: 1px solid #bfdbfe; }
+.dev-icon-btn.discord .dev-icon-circle { background: #eef2ff; border-color: #c7d2fe; }
+.dev-icon-btn:hover .dev-icon-circle { transform: scale(1.06); }
 .about-cta { text-align: center; margin: 0; }
 
 /* --- صفحة قراءة دليل الاستعمال --- */
