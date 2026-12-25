@@ -4,6 +4,29 @@
   .services-sidebar { min-width: 190px; }
   .stat-value { font-size: 23px; }
 }
+@media (max-width: 900px) {
+  /* السلايد الجانبي يتحول على الهاتف/اللوحي إلى درج منزلق فوق المحتوى
+     بدل أن يضغط الصفحة فيصغر كل شيء ويخرج عن الحدود */
+  .services-sidebar {
+    position: fixed; top: 0; bottom: 0;
+    inset-inline-start: 0;
+    width: min(84vw, 330px); max-width: 84vw; min-width: 0; flex: none;
+    height: 100dvh; max-height: 100dvh;
+    z-index: 80;
+    box-shadow: 0 0 40px rgba(0,0,0,.4);
+    transition: transform .25s ease, visibility .25s ease;
+  }
+  [dir="ltr"] .services-layout.closed .services-sidebar,
+  [dir="ltr"] .services-layout .services-sidebar { transform: translateX(-105%); }
+  [dir="rtl"] .services-layout.closed .services-sidebar,
+  [dir="rtl"] .services-layout .services-sidebar { transform: translateX(105%); }
+  [dir="ltr"] .services-layout:not(.closed) .services-sidebar,
+  [dir="rtl"] .services-layout:not(.closed) .services-sidebar { transform: translateX(0); }
+  .services-layout.closed .services-sidebar {
+    display: flex; visibility: hidden; pointer-events: none;
+  }
+  .services-main { width: 100%; flex-basis: 100%; padding: 18px 14px; }
+}
 @media (max-width: 850px) {
   .two-cols { grid-template-columns: 1fr; }
 }
@@ -15,28 +38,30 @@
   .cards-grid { grid-template-columns: 1fr; }
   .quick-actions { grid-template-columns: 1fr; }
   .form-row { flex-direction: column; }
-  .form-group, .form-group.grow { min-width: 0; width: 100%; }
+  .form-group, .form-group.grow { min-width: 0; width: 100%; flex: none; }
   .search-form { width: 100%; }
-  .search-form input[type="text"] { flex: 1; width: auto; }
+  .search-form input[type="text"] { flex: 1; width: auto; min-width: 0; }
   .page-head h1 { font-size: 24px; }
-  .services-layout { flex-direction: column; }
-  .services-sidebar {
-    width: 100%; flex: none; min-width: 0; height: auto; min-height: 0;
-    position: static;
-  }
-  .services-layout.closed .services-main { width: 100%; }
-  .services-main { width: 100%; padding: 16px 14px; }
   .auth-box { margin: 22px auto; padding: 24px 18px; }
   .panel { padding: 16px; }
   .item-actions { flex-wrap: wrap; }
-  .hero-buttons .btn { flex: 1 1 160px; }
+  .hero-buttons .btn { flex: 1 1 150px; }
+  .hero-clockbox { top: 10px; inset-inline-start: 10px; padding: 8px 12px 10px; }
+  .hero-clock { font-size: 1.45rem; letter-spacing: 1px; }
+  .hero-date { font-size: .88rem; }
+  .editor-split { grid-template-columns: 1fr; }
+  .search-bar { flex-direction: column; align-items: stretch; }
+  .search-bar input[type="text"],
+  .search-bar input[type="submit"] { width: 100%; }
+  .month-net-form { flex-wrap: wrap; }
+  .month-net-form input[type="month"] { flex: 1 1 160px; width: auto; }
 }
 @media (max-width: 480px) {
   .stat-value { font-size: 21px; }
-  .hero-clock { letter-spacing: 1px; }
   .hero-buttons .btn { width: 100%; flex: none; }
   .note-menu { min-width: 185px; }
   .filter-links { display: flex; flex-wrap: wrap; gap: 6px; }
   .data-table { font-size: 13px; }
   .data-table th, .data-table td { padding: 8px 6px; }
+  .btn { padding: 9px 14px; }
 }

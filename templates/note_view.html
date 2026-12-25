@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('notes') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+    <div class="page-head">
+      <div>
+        <h1>&#128221; {{ note.title }}</h1>
+        <p class="muted small">
+          {% if note.category in note_categories %}{{ t('category_' ~ note.category) }}{% else %}{{ note.category }}{% endif %}
+          &middot; {{ t('last_edit') }}: {{ note.updated_at }}
+          {% if note.shared_with_me %} &middot; {{ t('from_word') }}: {{ note.owner_username }}{% endif %}
+          {% if note.pinned %} &middot; {{ t('pinned_badge') }}{% endif %}
+          {% if note.access == 'read' %} &middot; {{ t('read_only_note') }}{% elif note.access == 'write' %} &middot; {{ t('menu_share_write') }}{% endif %}
+        </p>
+      </div>
+      <a class="btn btn-ghost-dark" href="{{ url_for('services.notes') }}">&larr; {{ t('back_to_notes') }}</a>
+    </div>
+
+    <section class="panel note-full-panel">
+      <div class="md-content note-full">{{ note.content_html|safe }}</div>
+      <div class="form-actions note-view-actions">
+        {% if note.editable %}
+        <a class="btn btn-secondary" href="{{ url_for('services.note_edit', note_id=note.id) }}">{{ t('edit_btn') }}</a>
+        {% endif %}
+        {% if note.access == 'owner' %}
+        <form action="{{ url_for('services.notes_delete', note_id=note.id) }}" method="post" class="inline-form confirm-delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger" />
+        </form>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

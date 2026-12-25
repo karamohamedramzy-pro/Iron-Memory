@@ -8,6 +8,27 @@
   </div>
 </div>
 
+<section class="panel dev-panel">
+  <h2>&#128736; {{ t('sync_upgrade_title') }}</h2>
+  <p>{{ t('sync_dev_intro') }}</p>
+  <ol class="dev-steps">
+    <li>{{ t('sync_step1') }}</li>
+    <li>{{ t('sync_step2') }}</li>
+    <li>{{ t('sync_step3') }}</li>
+  </ol>
+  <div class="form-actions">
+    <a class="btn btn-primary" href="{{ url_for('sync.sync_schema', name='schema.sql') }}">&#11015; {{ t('download_sql_schema_btn') }}</a>
+    <a class="btn btn-secondary" href="{{ url_for('sync.sync_schema', name='schema.mongodb.js') }}">&#11015; {{ t('download_mongo_schema_btn') }}</a>
+    <a class="btn btn-accent" href="{{ url_for('sync.sync_sql_dump') }}">&#11015; {{ t('download_sql_dump_btn') }}</a>
+  </div>
+  <p class="muted small">{{ t('sql_dump_desc') }}</p>
+</section>
+
+<section class="panel">
+  <h2>&#128193; {{ t('local_db_title') }}</h2>
+  <p class="muted">{{ t('local_db_steps') }}</p>
+</section>
+
 <div class="two-cols">
   <section class="panel">
     <h2>{{ t('sync_settings_title') }}</h2>
@@ -62,11 +83,12 @@
 <pre dir="ltr">{
   "app": "iron-memory",
   "notes": [
-    { "title": "...", "content": "...", "category": "عام", "pinned": 1 }
+    { "title": "...", "content": "... # Markdown",
+      "category": "supplements", "pinned": 1 }
   ],
   "transactions": [
     { "type": "income", "title": "...", "amount": 1000,
-      "category": "راتب", "date": "2026-12-22", "note": "" }
+      "category": "اشتراكات", "date": "2026-12-22", "note": "" }
   ],
   "events": [
     { "title": "...", "description": "...",

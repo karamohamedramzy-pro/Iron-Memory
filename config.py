@@ -25,6 +25,7 @@ class Config:
     SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", False)
     SESSION_COOKIE_NAME = "iron_memory_session"
     PERMANENT_SESSION_LIFETIME = timedelta(days=7)
-    # حد أعلى لحجم الطلبات (رفع ملفات الاستيراد وغيرها)
-    MAX_CONTENT_LENGTH = 2 * 1024 * 1024
+    # حد أعلى لحجم الطلبات: رفع ملفات الاستيراد + صور/فيديوهات الشاشة الثانية
+    # (قابل للضبط بمتغير البيئة IRON_MEMORY_MAX_UPLOAD_MB)
+    MAX_CONTENT_LENGTH = int(os.environ.get("IRON_MEMORY_MAX_UPLOAD_MB", "64")) * 1024 * 1024
     JSON_AS_ASCII = False

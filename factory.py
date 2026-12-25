@@ -8,6 +8,7 @@ from api import bp as api_bp
 from auth import bp as auth_bp
 from config import Config
 from database import init_db
+from display import bp as display_bp
 from errors import register_error_handlers
 from i18n import register_i18n
 from root import bp as root_bp
@@ -44,5 +45,6 @@ def create_app(test_config=None):
     app.register_blueprint(services_bp)
     app.register_blueprint(sync_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(display_bp)
 
     return app

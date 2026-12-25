@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+data.db
+static/uploads/images/*
+!static/uploads/images/.gitkeep
+static/uploads/videos/*
+!static/uploads/videos/.gitkeep

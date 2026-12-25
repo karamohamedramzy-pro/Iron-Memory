@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="{{ current_lang }}" lang="{{ current_lang }}" dir="{{ current_dir }}">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{{ t('second_screen_panel_title') }}</title>
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/display.css') }}" />
+</head>
+<body>
+<div id="displayStage">
+  <img id="displayImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" alt="" />
+  <video id="displayVideo" playsinline="playsinline" preload="auto"></video>
+  <div id="displayEmpty">
+    <div class="display-empty-title">{{ t('app_name') }}</div>
+    <div class="display-empty-sub">{{ t('display_waiting') }}</div>
+  </div>
+  <div id="displaySoundHint" class="hidden">&#128266; {{ t('sound_hint') }}</div>
+</div>
+<button type="button" id="displayFsBtn" title="{{ t('fullscreen_btn') }}" aria-label="{{ t('fullscreen_btn') }}">&#9974;</button>
+<script type="text/javascript" src="{{ url_for('static', filename='js/display.js') }}"></script>
+</body>
+</html>

@@ -1,19 +1,28 @@
 /* --- الخدمات: سلايد جانبي 25% × ارتفاع كامل + محتوى --- */
+/* نفس حيلة full-bleed الآمنة في الاتجاهين بدل 100vw + margin-left الأحادي */
 .services-toolbar {
-  width: 100vw; margin-left: calc(50% - 50vw);
+  position: relative;
+  left: 50%; right: 50%;
+  margin-left: -50vw; margin-right: -50vw;
+  width: 100vw;
   padding: 10px 18px; background: #fff; border-bottom: 1px solid #e5e7eb;
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
 }
 .services-layout {
-  display: flex; align-items: stretch; width: 100vw;
-  margin-left: calc(50% - 50vw); min-height: 100vh; background: #eef1f4;
+  display: flex; align-items: stretch;
+  position: relative;
+  left: 50%; right: 50%;
+  margin-left: -50vw; margin-right: -50vw;
+  width: 100vw;
+  min-height: 100vh; min-height: 100svh; background: #eef1f4;
 }
 .services-sidebar {
-  width: 25%; min-width: 215px; flex: 0 0 25%;
+  width: 25%; max-width: 340px; min-width: 215px; flex: 0 1 25%;
   background: linear-gradient(180deg, #111827 0%, #1f2937 55%, #0f766e 135%);
   color: #fff; padding: 26px 18px;
   display: flex; flex-direction: column; gap: 18px;
-  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  position: sticky; top: 0; height: 100vh; height: 100svh; overflow-y: auto;
+  z-index: 40;
 }
 .services-layout.closed .services-sidebar { display: none; }
 .services-layout.closed .services-main { width: 100%; flex-basis: 100%; }
@@ -23,14 +32,14 @@
 .sidebar-links a, .sidebar-foot a {
   display: flex; align-items: center; gap: 12px; color: #e5e7eb;
   padding: 13px 14px; border-radius: 12px; background: rgba(255,255,255,.08);
-  font-size: 16px;
+  font-size: 16px; min-width: 0;
 }
+.sidebar-links a span:last-child, .sidebar-foot a span:last-child { overflow-wrap: anywhere; }
 .sidebar-links a:hover, .sidebar-foot a:hover { text-decoration: none; background: rgba(255,255,255,.18); }
 .sidebar-links a.active { background: #f59e0b; color: #111827; font-weight: 800; }
-.service-icon { font-size: 24px; line-height: 1; }
+.service-icon { font-size: 24px; line-height: 1; flex: 0 0 auto; }
 .service-icon-big { font-size: 34px; }
 .sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid rgba(255,255,255,.2); padding-top: 16px; }
 .services-main { flex: 1; width: 75%; min-width: 0; padding: 24px; }
-.services-cards { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.services-cards { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
 .about-box { max-width: 640px; }
-

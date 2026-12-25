@@ -4,7 +4,10 @@
 import io
 import json
 
-from flask import Blueprint, flash, redirect, render_template, request, send_file, session, url_for
+import os
+
+from flask import (Blueprint, abort, flash, redirect, render_template,
+                       request, send_file, send_from_directory, session, url_for)
 
 import sync_service
 from auth import login_required
@@ -85,3 +88,24 @@ def sync_import():
     except Exception as exc:
         flash(f"تعذر استيراد الملف: {exc}", "error")
     return redirect(url_for("sync.sync_page"))
+
+
+@bp.route("/sync/sql-dump")
+@login_required
+def sync_sql_dump():
+    """تحميل نسخة .sql من القاعدة المحلية الخاصة بالمستخدم الحالي."""
+    dump = sync_service.generate_sql_dump(session["user_id"])
+    buf = io.BytesIO(dump.encode("utf-8"))
+    return send_file(buf, mimetype="application/sql", as_attachment=True,
+                     download_name="iron_memory_local.sql")
+
+
+@bp.route("/sync/schema/<name>")
+@login_required
+def sync_schema(name):
+    """تحميل ملفات مخطط قاعدة البيانات الجاهزة (SQL / MongoDB) من جذر المشروع."""
+    allowed = {"schema.sql", "schema.mongodb.js"}
+    if name not in allowed:
+        abort(404)
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(base_dir, name, as_attachment=True)
