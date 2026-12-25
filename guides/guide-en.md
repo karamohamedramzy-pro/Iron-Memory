@@ -134,19 +134,6 @@ Then, in order:
   as a VPS server) to run the app on permanently, then
   following the explanation on the sync page itself.
 
-## Opening the app from your phone 📱
-
-- On the **About** page you will find a code and, below it, a
-  field containing the app's link.
-- **Scan the code with your phone's camera** and the app
-  opens directly on the phone (the phone must be on the same
-  Wi‑Fi network as the device running the app, while the
-  version is local).
-- The field can be edited: type the correct link that works
-  for you and the code updates immediately. Then copy the
-  link with one button press and send it to whoever you
-  want via WhatsApp or any social platform.
-
 ## The custom version of the project
 
 - Iron Memory is an **open-source project**: you can look at
@@ -178,10 +165,6 @@ On your own device. Take a backup copy of your data
 regularly from the “External sync” page and keep it somewhere
 safe.
 
-**How do I open the app from my phone?**
-Open the About page and scan the code there with your
-phone's camera, as long as the phone is on the same Wi‑Fi
-network.
 
 ---
 

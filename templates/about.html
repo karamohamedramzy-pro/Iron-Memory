@@ -38,19 +38,6 @@
     </div>
   </section>
 
-  <!-- فتح التطبيق من الهاتف: رمز QR من الرابط في الخانة أسفله + زر نسخ -->
-  <section class="panel about-qr-box">
-    <h2>{{ t('about_qr_title') }}</h2>
-    <p>{{ t('about_qr_text') }}</p>
-    <p><img class="about-qr" id="qrImg" data-qr-base="{{ url_for('root.about_qr') }}" src="{{ url_for('root.about_qr') }}" alt="{{ t('about_qr_alt') }}" /></p>
-    <div class="about-link-row">
-      <input type="text" id="appLinkInput" value="{{ app_url }}" />
-      <button type="button" class="btn btn-primary" id="copyAppLinkBtn"
-              data-ok="{{ t('about_qr_copied') }}" data-fail="{{ t('about_qr_copy_fail') }}">&#128203; {{ t('about_qr_copy_btn') }}</button>
-    </div>
-    <p class="about-copy-msg" id="copyMsg"></p>
-    <p class="muted small">{{ t('about_qr_local_note') }}</p>
-  </section>
 
   <!-- المبرمج والتواصل: أيقونتان بجانب بعضهما -->
   <section class="panel">

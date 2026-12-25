@@ -19,13 +19,6 @@
   "about_lead": "A simple web app for everyone: your notes, expenses, income, and important dates — all organised in one place on your own device, with no fuss.",
   "about_opensource_text": "The app's source code is open: you can inspect it, run it, and modify it on your device. Try the current trial version with the demo account (demo / 123456).",
   "about_opensource_title": "An open-source project",
-  "about_qr_alt": "QR code for the app link",
-  "about_qr_copied": "Link copied successfully!",
-  "about_qr_copy_btn": "Copy link",
-  "about_qr_copy_fail": "Automatic copy failed — select the link and copy it manually.",
-  "about_qr_local_note": "Note: the code is generated directly from the link in the field below. When the custom version is published online, you will find the permanent site link ready here.",
-  "about_qr_text": "Scan this code with your phone's camera and the app opens directly on the phone. You can also edit the link in the field below so it is the correct link that works for you, then copy it with one click and send it to whoever you want via WhatsApp or any social platform.",
-  "about_qr_title": "Open the app from your phone",
   "about_trial_text": "Please note: the project is currently in its trial phase, and the present version is local — it runs on your device or your local network.",
   "about_what_text": "\"Iron Memory\" is a simple program that helps you organise your daily life: write your notes in one place and find them quickly by search or category, follow your income and expenses day by day, and save your important dates with a countdown telling you how many days remain. All your data is kept on your own device, and you can also show your pictures and videos on a second screen for your family or visitors.",
   "about_what_title": "What is this app and what does it do?",
@@ -295,6 +288,5 @@
   "view_countdown": "View countdown",
   "view_month_btn": "View Monthly Net",
   "view_notes": "View and edit notes",
-  "welcome_back": "Welcome Back",
   "write_actions": "You can edit — deletion and sharing are for the owner only"
 }
