@@ -73,6 +73,45 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn("من نحن", resp.get_data(as_text=True))
 
+    # --- صفحة من نحن: الأجزاء الثلاثة (مع الأعضاء) + QR + الدليل ---
+    def test_about_qr_and_guide(self):
+        page = self.client.get("/about")
+        self.assertEqual(page.status_code, 200)
+        body = page.get_data(as_text=True)
+        # صورة التطبيق + الأجزاء الثلاثة + بند الأعضاء في الجزء الأول
+        self.assertIn("about-app.jpg", body)
+        self.assertIn("الجزء الأول", body)
+        self.assertIn("الجزء الثاني", body)
+        self.assertIn("الجزء الثالث", body)
+        self.assertIn("الأعضاء: سجل المشتركين", body)
+        self.assertIn("Ramzy Kara", body)
+        self.assertIn("https://link.me/ramzy_kara", body)
+        self.assertIn("https://discord.gg/tGUN4NjsU", body)
+        # زرّا قراءة الدليل وتحميله وحقل نسخ الرابط تحت QR
+        self.assertIn('href="/about/guide"', body)
+        self.assertIn('href="/about/guide/download"', body)
+        self.assertIn('id="appLinkInput"', body)
+        self.assertIn('id="copyAppLinkBtn"', body)
+        self.assertIn('id="copyMsg"', body)
+        # رمز QR يُولَّد كـ SVG من رابط التطبيق الحالي
+        qr = self.client.get("/about/qr")
+        self.assertEqual(qr.status_code, 200)
+        self.assertIn("image/svg+xml", qr.content_type)
+        self.assertIn("<svg", qr.get_data(as_text=True))
+        # صفحة قراءة الدليل تعرض المحتوى منسقاً ويشمل قسم الأعضاء
+        guide = self.client.get("/about/guide")
+        self.assertEqual(guide.status_code, 200)
+        guide_body = guide.get_data(as_text=True)
+        self.assertIn("دليل استعمال", guide_body)
+        self.assertIn("خدمة الأعضاء والاشتراكات", guide_body)
+        self.assertIn("guide-content", guide_body)
+        # تحميل ملف الدليل (.md) كمرفق ويشمل الأعضاء أيضاً
+        dl = self.client.get("/about/guide/download")
+        self.assertEqual(dl.status_code, 200)
+        self.assertIn("attachment", dl.headers.get("Content-Disposition", ""))
+        self.assertIn("GUIDE.md", dl.headers.get("Content-Disposition", ""))
+        self.assertIn("خدمة الأعضاء والاشتراكات", dl.get_data(as_text=True))
+
     def test_login_by_phone_and_logout_destroys_session(self):
         resp = self.login(self.client, "0550000000", "123456")  # هاتف demo
         self.assertEqual(resp.status_code, 200)

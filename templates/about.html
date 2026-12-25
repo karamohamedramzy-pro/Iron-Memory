@@ -1,10 +1,74 @@
 {% extends "base.html" %}
 {% block title %}{{ t('about') }} - {{ t('app_name') }}{% endblock %}
 {% block content %}
-<div class="auth-box about-box">
-  <div class="auth-icon">&#8505;</div>
-  <h1>{{ t('about') }}</h1>
-  <p class="muted">{{ t('about_placeholder') }}</p>
-  <p><a class="btn btn-primary" href="{{ url_for('root.dashboard') if session.get('user_id') else url_for('auth.login') }}">{{ t('go_services') }}</a></p>
+<div class="about-wrap">
+
+  <!-- المقدمة: صورة رمزية للتطبيق + تعريف مختصر + زرا الدليل -->
+  <section class="panel about-hero">
+    <img class="about-img" src="{{ url_for('static', filename='images/about-app.jpg') }}" alt="{{ t('app_name') }}" />
+    <h1>&#8505; {{ t('app_name') }}</h1>
+    <p class="about-lead">{{ t('about_lead') }}</p>
+    <div class="about-actions">
+      <a class="btn btn-primary" href="{{ url_for('root.about_guide') }}">&#128214; {{ t('about_guide_read_btn') }}</a>
+      <a class="btn btn-ghost" href="{{ url_for('root.about_guide_download') }}">&#11015; {{ t('about_guide_download_btn') }}</a>
+    </div>
+    <p class="muted small">{{ t('about_guide_file_note') }}</p>
+  </section>
+
+  <!-- الجزء الأول: ما هو التطبيق وما مهمته -->
+  <section class="panel">
+    <h2>{{ t('about_what_title') }}</h2>
+    <p>{{ t('about_what_text') }}</p>
+    <ul class="about-list">
+      <li>&#128221; {{ t('about_feat_notes') }}</li>
+      <li>&#128176; {{ t('about_feat_finances') }}</li>
+      <li>&#128197; {{ t('about_feat_events') }}</li>
+      <li>&#128101; {{ t('about_feat_members') }}</li>
+      <li>&#128250; {{ t('about_feat_display') }}</li>
+      <li>&#128260; {{ t('about_feat_sync') }}</li>
+    </ul>
+    <h3>&#128275; {{ t('about_opensource_title') }}</h3>
+    <p>{{ t('about_opensource_text') }}</p>
+    <div class="about-custom-box">
+      <h3>&#11088; {{ t('about_custom_title') }}</h3>
+      <p>{{ t('about_custom_text') }}</p>
+    </div>
+    <div class="about-note-box">
+      <p><strong>&#9888; {{ t('about_trial_text') }}</strong></p>
+      <p>{{ t('about_hosting_text') }}</p>
+    </div>
+  </section>
+
+  <!-- الجزء الثاني: رمز QR لفتح التطبيق من الهاتف + نسخ الرابط -->
+  <section class="panel about-qr-box">
+    <h2>{{ t('about_qr_title') }}</h2>
+    <p>{{ t('about_qr_text') }}</p>
+    <p><img class="about-qr" src="{{ url_for('root.about_qr') }}" alt="{{ t('about_qr_alt') }}" /></p>
+    <div class="about-link-row">
+      <input type="text" id="appLinkInput" readonly="readonly" value="{{ app_url }}" />
+      <button type="button" class="btn btn-primary" id="copyAppLinkBtn"
+              data-ok="{{ t('about_qr_copied') }}" data-fail="{{ t('about_qr_copy_fail') }}">&#128203; {{ t('about_qr_copy_btn') }}</button>
+    </div>
+    <p class="about-copy-msg" id="copyMsg"></p>
+    <p class="muted small">{{ t('about_qr_local_note') }}</p>
+  </section>
+
+  <!-- الجزء الثالث: المبرمج والتواصل -->
+  <section class="panel">
+    <h2>{{ t('about_dev_title') }}</h2>
+    <p><strong>{{ t('about_dev_name') }}</strong></p>
+    <p>{{ t('about_dev_follow') }}</p>
+    <div class="about-dev-links">
+      <a class="btn btn-primary" href="https://link.me/ramzy_kara" target="_blank" rel="noopener">&#128279; {{ t('about_dev_linkme_btn') }}</a>
+    </div>
+    <p>{{ t('about_dev_discord_text') }}</p>
+    <div class="about-dev-links">
+      <a class="btn btn-ghost" href="https://discord.gg/tGUN4NjsU" target="_blank" rel="noopener">&#128172; {{ t('about_dev_discord_btn') }}</a>
+    </div>
+  </section>
+
+  <p class="about-cta">
+    <a class="btn btn-accent" href="{{ url_for('root.dashboard') if session.get('user_id') else url_for('auth.register') }}">{{ t('go_services') }}</a>
+  </p>
 </div>
 {% endblock %}
