@@ -1,10 +1,22 @@
-// صفحة «من نحن»: زر نسخ رابط التطبيق (الموجود تحت رمز QR).
-// يُستعمل Clipboard API إن توفر، وإلا يرجع للأسلوب الكلاسيكي
-// (تحديد النص + execCommand) ليعمل على الهواتف القديمة أيضاً.
+// صفحة «من نحن»: تحديث رمز QR عند تعديل الرابط + زر نسخ الرابط.
+// الرمز يُولَّد من قيمة الخانة نفسها (مسار /about/qr مع معامل url)،
+// والنسخ يستعمل Clipboard API مع رجوع للأسلوب الكلاسيكي للهواتف القديمة.
 document.addEventListener("DOMContentLoaded", function () {
-  var btn = document.getElementById("copyAppLinkBtn");
-  if (!btn) { return; }
   var input = document.getElementById("appLinkInput");
+  var img = document.getElementById("qrImg");
+  function refreshQr() {
+    if (input && img) {
+      var base = img.getAttribute("data-qr-base") || "/about/qr";
+      img.src = base + "?url=" + encodeURIComponent(input.value.trim());
+    }
+  }
+  if (input) {
+    input.addEventListener("input", refreshQr);
+    refreshQr();
+  }
+
+  var btn = document.getElementById("copyAppLinkBtn");
+  if (!btn || !input) { return; }
   var msg = document.getElementById("copyMsg");
   function done(ok) {
     if (msg) {
