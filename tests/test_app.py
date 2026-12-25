@@ -407,6 +407,38 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertEqual(self.db(
             "SELECT pinned FROM notes WHERE id=?", (note_id,))[0][0], 1)
 
+    # --- رسائل التسجيل المحدّدة: إيميل/هاتف/اسم مستخدم مستعمل ---
+    def test_register_specific_duplicate_messages(self):
+        base = {"password": "secret123", "confirm_password": "secret123"}
+
+        def attempt(**overrides):
+            data = {"username": "newuser1", "email": "new1@test.local",
+                    "phone": "0665554443", **base, **overrides}
+            token = self.csrf(self.client, "/register")
+            return self.client.post("/register",
+                                    data={**data, "csrf_token": token}).get_data(as_text=True)
+
+        # إيميل demo مستعمل مسبقاً
+        body = attempt(email="demo@ironmemory.local")
+        self.assertIn("البريد الإلكتروني مستخدم من قبل", body)
+        self.assertNotIn("رقم الهاتف هذا مستخدم", body)
+
+        # هاتف demo (بصيغة دولية +213 ستُطبَّع) مستعمل مسبقاً
+        body = attempt(phone="+213550000000")
+        self.assertIn("رقم الهاتف هذا مستخدم من قبل", body)
+
+        # اسم مستخدم demo مستعمل مسبقاً
+        body = attempt(username="demo")
+        self.assertIn("اسم المستخدم هذا مستخدم من قبل", body)
+
+        # رسالة عدم تطابق كلمة السر باقية كما هي
+        body = attempt(confirm_password="different123")
+        self.assertIn("كلمتا المرور غير متطابقتين", body)
+
+        # لم يُنشأ أي مستخدم في المحاولات الفاشلة
+        self.assertEqual(self.db(
+            "SELECT COUNT(*) FROM users WHERE username='newuser1'")[0][0], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

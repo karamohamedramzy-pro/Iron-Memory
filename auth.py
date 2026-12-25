@@ -42,28 +42,36 @@ def register():
         password = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
 
+        def fail(message):
+            # إعادة عرض النموذج بنفس القيم المدخلة ورسالة الخطأ واضحة للمستخدم
+            flash(message, "error")
+            return render_template(
+                "register.html",
+                form={"username": username, "email": email, "phone": phone})
+
         if not username or not email or not phone or not password:
-            flash("يرجى ملء جميع الحقول بما فيها رقم الهاتف.", "error")
-            return redirect(url_for("auth.register"))
+            return fail("يرجى ملء جميع الحقول بما فيها رقم الهاتف.")
         if not is_valid_phone(phone):
-            flash("رقم الهاتف غير صحيح. أدخل رقماً من 10 أرقام مثل 0551234567.", "error")
-            return redirect(url_for("auth.register"))
+            return fail("رقم الهاتف غير صحيح. أدخل رقماً من 10 أرقام مثل 0551234567.")
         if password != confirm:
-            flash("كلمتا المرور غير متطابقتين.", "error")
-            return redirect(url_for("auth.register"))
+            return fail("كلمتا المرور غير متطابقتين.")
         if len(password) < 8:
-            flash("كلمة المرور يجب أن تكون 8 أحرف على الأقل.", "error")
-            return redirect(url_for("auth.register"))
+            return fail("كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
 
         conn = get_db()
         try:
-            exists = conn.execute(
-                "SELECT id FROM users WHERE username=? OR email=? OR phone=?",
-                (username, email, phone),
-            ).fetchone()
-            if exists:
-                flash("اسم المستخدم أو البريد الإلكتروني أو رقم الهاتف مستعمل من قبل.", "error")
-                return redirect(url_for("auth.register"))
+            # فحص كل حقل على حدة ليعرف المستخدم بالضبط ما المستعمل من قبل
+            if conn.execute("SELECT id FROM users WHERE username=?",
+                            (username,)).fetchone():
+                return fail("اسم المستخدم هذا مستخدم من قبل. اختر اسماً آخر.")
+            if conn.execute("SELECT id FROM users WHERE email=? COLLATE NOCASE",
+                            (email,)).fetchone():
+                return fail("هذا البريد الإلكتروني مستخدم من قبل في حساب آخر. "
+                            "جرّب بريداً آخر أو سجّل الدخول بحسابك الحالي.")
+            if conn.execute("SELECT id FROM users WHERE phone=?",
+                            (phone,)).fetchone():
+                return fail("رقم الهاتف هذا مستخدم من قبل في حساب آخر. "
+                            "جرّب رقماً آخر أو سجّل الدخول بحسابك الحالي.")
             token = secrets.token_hex(16)
             cur = conn.execute(
                 "INSERT INTO users (username, email, phone, password_hash, api_token) "
