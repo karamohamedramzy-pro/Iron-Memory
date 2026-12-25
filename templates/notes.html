@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}{{ t('notes') }} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('notes') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+<div class="page-head">
+  <div>
+    <h1>&#128221; {{ t('notes') }}</h1>
+    <p class="muted">{{ t('notes_page_subtitle') }}</p>
+  </div>
+  <form action="{{ url_for('services.notes') }}" method="get" class="search-form">
+    <input type="text" name="q" value="{{ q }}" placeholder="{{ t('search_ph') }}" />
+    <input type="submit" value="{{ t('search_btn') }}" class="btn btn-secondary" />
+  </form>
+</div>
+
+<section class="panel">
+  <h2>{% if editing %}{{ t('edit_note') }}{% else %}{{ t('add_note') }}{% endif %}</h2>
+  <form action="{{ url_for('services.notes_save') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
+    <div class="form-row">
+      <div class="form-group grow">
+        <label for="title">{{ t('note_title_label') }} *</label>
+        <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="{{ t('note_title_label') }}" />
+      </div>
+      <div class="form-group">
+        <label for="category">{{ t('category_label') }}</label>
+        <input type="text" id="category" name="category" value="{{ editing.category if editing else 'عام' }}" placeholder="{{ t('category_ph') }}" />
+      </div>
+      <div class="form-group check-group">
+        <label><input type="checkbox" name="pinned" value="1" {% if editing and editing.pinned %}checked="checked"{% endif %} /> {{ t('pin_top') }}</label>
+      </div>
+    </div>
+    <label for="content">{{ t('content_label') }}</label>
+    <textarea id="content" name="content" rows="4" placeholder="{{ t('content_ph') }}">{{ editing.content if editing else '' }}</textarea>
+    <div class="form-actions">
+      <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_btn_generic') }}{% endif %}" class="btn btn-primary" />
+      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('services.notes') }}">{{ t('cancel_edit') }}</a>{% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>{{ t('my_notes') }} ({{ notes|length }})</h2>
+  {% if notes %}
+    <div class="items-grid">
+    {% for note in notes %}
+      <article class="item-card note-card">
+        <div class="dots-wrap">
+          <button type="button" class="dots-btn" data-menu-toggle="note-menu-{{ note.id }}" title="{{ t('services') }}" aria-label="{{ t('services') }}">&#8942;</button>
+          <div class="note-menu" id="note-menu-{{ note.id }}">
+            {% if note.editable %}
+            <a class="menu-item" href="{{ url_for('services.notes', edit=note.id) }}">&#9999;&#65038; {{ t('menu_edit') }}</a>
+            {% endif %}
+            {% if note.access == 'owner' %}
+            <button type="button" class="menu-item share-open" data-target="share-box-{{ note.id }}" data-permission="read">&#128279; {{ t('menu_share_read') }}</button>
+            <button type="button" class="menu-item share-open" data-target="share-box-{{ note.id }}" data-permission="write">&#9999;&#65038; {{ t('menu_share_write') }}</button>
+            <form action="{{ url_for('services.notes_delete', note_id=note.id) }}" method="post" class="confirm-delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="menu-item menu-danger">&#128465; {{ t('menu_delete_note') }}</button>
+            </form>
+            {% elif note.access == 'read' %}
+            <span class="menu-note">{{ t('read_only_note') }}</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="item-head">
+          <strong>{{ note.title }}</strong>
+          <span class="head-badges">
+            {% if note.pinned %}<span class="badge badge-today">{{ t('pinned_badge') }}</span>{% endif %}
+            {% if note.shared_with_me %}
+              <span class="badge badge-shared-me">{{ t('shared_with_me') }}</span>
+              {% if note.access == 'write' %}<span class="badge badge-share-write">{{ t('menu_share_write') }}</span>{% else %}<span class="badge badge-share-read">{{ t('read_only_note') }}</span>{% endif %}
+            {% elif note.shares %}
+              <span class="badge badge-future">{{ t('shared_badge') }}</span>
+            {% endif %}
+          </span>
+        </div>
+        <p class="item-text">{{ note.content or '' }}</p>
+        <div class="muted small">
+          {{ t('category_label') }}: {{ note.category }} &middot; {{ t('last_edit') }}: {{ note.updated_at }}
+          {% if note.shared_with_me %} &middot; {{ t('from_word') }}: {{ note.owner_username }}{% endif %}
+        </div>
+
+        {% if note.access == 'owner' and note.shares %}
+        <div class="shares-list">
+          <strong class="small">{{ t('shared_with_label') }}:</strong>
+          {% for share in note.shares %}
+          <div class="share-row">
+            <span>{{ share.shared_username }} <span class="muted" dir="ltr">({{ share.shared_phone }})</span>
+              <span class="badge {% if share.permission == 'write' %}badge-share-write{% else %}badge-share-read{% endif %}">{% if share.permission == 'write' %}{{ t('menu_share_write') }}{% else %}{{ t('menu_share_read') }}{% endif %}</span>
+            </span>
+            <form action="{{ url_for('services.notes_unshare', note_id=note.id, share_id=share.share_id) }}" method="post" class="inline-form confirm-unshare">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="submit" value="{{ t('cancel_sharing') }}" class="btn btn-ghost-dark btn-small" />
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if note.access == 'owner' %}
+        <div class="share-box" id="share-box-{{ note.id }}">
+          <form action="{{ url_for('services.notes_share', note_id=note.id) }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <label for="share-phone-{{ note.id }}">{{ t('share_phone_label') }} *</label>
+            <input type="text" id="share-phone-{{ note.id }}" name="phone" required="required" placeholder="0551234567" dir="ltr" />
+            <label for="share-permission-{{ note.id }}">{{ t('share_type_label') }}</label>
+            <select id="share-permission-{{ note.id }}" name="permission" class="share-permission">
+              <option value="read">{{ t('share_read_only_opt') }}</option>
+              <option value="write">{{ t('share_read_write_opt') }}</option>
+            </select>
+            <div class="form-actions">
+              <input type="submit" value="{{ t('share_note_btn') }}" class="btn btn-accent btn-small" />
+              <button type="button" class="btn btn-ghost-dark btn-small share-close" data-target="share-box-{{ note.id }}">{{ t('cancel_btn') }}</button>
+            </div>
+            <p class="muted small">{{ t('share_must_register') }}</p>
+          </form>
+        </div>
+        {% endif %}
+
+        <div class="item-actions">
+          {% if note.editable %}
+          <a class="btn btn-secondary btn-small" href="{{ url_for('services.notes', edit=note.id) }}">{{ t('edit_btn') }}</a>
+          {% endif %}
+          {% if note.access == 'owner' %}
+          <form action="{{ url_for('services.notes_delete', note_id=note.id) }}" method="post" class="inline-form confirm-delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger btn-small" />
+          </form>
+          {% elif note.access == 'read' %}
+          <span class="muted small">{{ t('read_only_actions') }}</span>
+          {% elif note.access == 'write' %}
+          <span class="muted small">{{ t('write_actions') }}</span>
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">{{ t('no_notes_match') }}</p>
+  {% endif %}
+</section>
+  </div>
+</div>
+{% endblock %}

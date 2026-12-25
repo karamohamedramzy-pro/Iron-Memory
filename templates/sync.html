@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ t('sync_api') }} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>&#128268; {{ t('sync_api') }}</h1>
+    <p class="muted">{{ t('sync_desc') }}</p>
+  </div>
+</div>
+
+<div class="two-cols">
+  <section class="panel">
+    <h2>{{ t('sync_settings_title') }}</h2>
+    <form action="{{ url_for('sync.sync_settings_save') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <label for="api_base_url">{{ t('api_base_label') }}</label>
+      <input type="text" id="api_base_url" name="api_base_url" value="{{ settings.api_base_url }}" placeholder="https://example.com" dir="ltr" />
+      <label for="api_endpoint">{{ t('api_endpoint_label') }}</label>
+      <input type="text" id="api_endpoint" name="api_endpoint" value="{{ settings.api_endpoint }}" placeholder="/api/iron-memory" dir="ltr" />
+      <label for="api_key">{{ t('api_key_label') }}</label>
+      <input type="text" id="api_key" name="api_key" value="{{ settings.api_key }}" placeholder="API Key" dir="ltr" />
+      <label class="check-label"><input type="checkbox" name="enabled" value="1" {% if settings.enabled %}checked="checked"{% endif %} /> {{ t('enable_sync') }}</label>
+      <input type="submit" value="{{ t('save_settings_btn') }}" class="btn btn-primary" />
+    </form>
+    <hr class="sep" />
+    <div class="muted small">
+      <strong>{{ t('last_sync_label') }}:</strong> {{ settings.last_sync_at or '---' }}<br />
+      <strong>{{ t('status_label') }}:</strong> {{ settings.last_status or t('sync_no_attempt') }}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>{{ t('sync_actions_title') }}</h2>
+    <form action="{{ url_for('sync.sync_test') }}" method="post" class="sync-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="submit" value="{{ t('sync_test_btn') }}" class="btn btn-secondary btn-full" />
+    </form>
+    <form action="{{ url_for('sync.sync_push') }}" method="post" class="sync-action confirm-push">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="submit" value="{{ t('sync_push_btn') }}" class="btn btn-primary btn-full" />
+      <p class="muted small">{{ t('sync_push_desc') }}</p>
+    </form>
+    <form action="{{ url_for('sync.sync_pull') }}" method="post" class="sync-action confirm-pull">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="submit" value="{{ t('sync_pull_btn') }}" class="btn btn-accent btn-full" />
+      <p class="muted small">{{ t('sync_pull_desc') }}</p>
+    </form>
+    <hr class="sep" />
+    <a class="btn btn-ghost-dark btn-full" href="{{ url_for('sync.sync_export') }}">{{ t('sync_export_btn') }}</a>
+    <form action="{{ url_for('sync.sync_import') }}" method="post" enctype="multipart/form-data" class="sync-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <label for="file">{{ t('sync_import_file') }}</label>
+      <input type="file" id="file" name="file" accept=".json" />
+      <input type="submit" value="{{ t('sync_import_btn') }}" class="btn btn-secondary" />
+    </form>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>{{ t('sync_expected_title') }}</h2>
+  <p class="muted">{{ t('sync_expected_desc') }}</p>
+<pre dir="ltr">{
+  "app": "iron-memory",
+  "notes": [
+    { "title": "...", "content": "...", "category": "عام", "pinned": 1 }
+  ],
+  "transactions": [
+    { "type": "income", "title": "...", "amount": 1000,
+      "category": "راتب", "date": "2026-12-22", "note": "" }
+  ],
+  "events": [
+    { "title": "...", "description": "...",
+      "event_date": "2026-12-31", "category": "شخصي", "remind_before": 2 }
+  ]
+}</pre>
+</section>
+
+<section class="panel">
+  <h2>{{ t('sync_own_api_title') }}</h2>
+  <p class="muted">{{ t('sync_own_api_desc') }}</p>
+  <table class="data-table">
+    <tbody>
+      <tr><td dir="ltr">GET /api/v1/health</td><td>{{ t('sync_health_desc') }}</td></tr>
+      <tr><td dir="ltr">GET /api/v1/data</td><td>{{ t('sync_data_desc') }} <code dir="ltr">X-API-Key</code></td></tr>
+    </tbody>
+  </table>
+  <label for="api_token">{{ t('sync_your_token') }}</label>
+  <input type="text" id="api_token" readonly="readonly" value="{{ api_token }}" dir="ltr" />
+<pre dir="ltr">curl -H "X-API-Key: YOUR_TOKEN" https://your-server/api/v1/data</pre>
+</section>
+{% endblock %}

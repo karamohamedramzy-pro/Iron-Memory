@@ -1,0 +1,21 @@
+<aside class="services-sidebar" id="servicesSidebar">
+  <div class="sidebar-head">
+    <h3>{{ t('services') }}</h3>
+    <button type="button" class="btn btn-ghost btn-small services-toggle">{{ t('close_menu') }} &#10005;</button>
+  </div>
+  <nav class="sidebar-links">
+    <a href="{{ url_for('services.notes') }}" class="{% if request.endpoint == 'services.notes' %}active{% endif %}">
+      <span class="service-icon">&#128221;</span><span>{{ t('notes') }}</span>
+    </a>
+    <a href="{{ url_for('services.finances') }}" class="{% if request.endpoint == 'services.finances' %}active{% endif %}">
+      <span class="service-icon">&#128176;</span><span>{{ t('finances') }}</span>
+    </a>
+    <a href="{{ url_for('services.events') }}" class="{% if request.endpoint == 'services.events' %}active{% endif %}">
+      <span class="service-icon">&#128197;</span><span>{{ t('events') }}</span>
+    </a>
+  </nav>
+  <div class="sidebar-foot">
+    <a href="{{ url_for('root.dashboard') }}"><span class="service-icon">&#127968;</span><span>{{ t('home') }}</span></a>
+    <a href="{{ url_for('root.about') }}"><span class="service-icon">&#8505;</span><span>{{ t('about') }}</span></a>
+  </div>
+</aside>

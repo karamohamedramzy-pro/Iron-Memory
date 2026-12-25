@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ t('events') }} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="services-toolbar">
+  <button type="button" class="btn btn-primary btn-small services-toggle">&#9776; {{ t('sidebar_menu') }}</button>
+  <span class="muted">{{ t('events') }}</span>
+</div>
+<div class="services-layout" id="servicesLayout">
+  {% include "services_sidebar.html" %}
+  <div class="services-main">
+<div class="page-head">
+  <div>
+    <h1>&#128197; {{ t('events_title') }}</h1>
+    <p class="muted">{{ t('events_subtitle') }}</p>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>{% if editing %}{{ t('edit_event') }}{% else %}{{ t('add_event') }}{% endif %}</h2>
+  <form action="{{ url_for('services.events_save') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}" />{% endif %}
+    <div class="form-row">
+      <div class="form-group grow">
+        <label for="title">{{ t('event_title_label') }} *</label>
+        <input type="text" id="title" name="title" required="required" value="{{ editing.title if editing else '' }}" placeholder="{{ t('event_title_ph') }}" />
+      </div>
+      <div class="form-group">
+        <label for="event_date">{{ t('event_date_label') }} *</label>
+        <input type="date" id="event_date" name="event_date" required="required" value="{{ editing.event_date if editing else '' }}" />
+      </div>
+      <div class="form-group">
+        <label for="category">{{ t('category_label') }}</label>
+        <input type="text" id="category" name="category" value="{{ editing.category if editing else 'عام' }}" placeholder="{{ t('category_ph2') }}" />
+      </div>
+      <div class="form-group">
+        <label for="remind_before">{{ t('remind_before_label') }}</label>
+        <input type="number" id="remind_before" name="remind_before" min="0" value="{{ editing.remind_before if editing else 0 }}" />
+      </div>
+    </div>
+    <label for="description">{{ t('description_label') }}</label>
+    <textarea id="description" name="description" rows="3" placeholder="{{ t('description_ph') }}">{{ editing.description if editing else '' }}</textarea>
+    <div class="form-actions">
+      <input type="submit" value="{% if editing %}{{ t('save_changes') }}{% else %}{{ t('add_event_btn') }}{% endif %}" class="btn btn-primary" />
+      {% if editing %}<a class="btn btn-ghost-dark" href="{{ url_for('services.events') }}">{{ t('cancel_edit') }}</a>{% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>{{ t('my_events_title') }} ({{ events|length }})</h2>
+  {% if events %}
+    <div class="items-grid">
+    {% for ev in events %}
+      <article class="item-card event-card {% if ev.days == 0 %}is-today{% elif ev.days is not none and ev.days < 0 %}is-past{% endif %}">
+        <div class="item-head">
+          <strong>{{ ev.title }}</strong>
+          <span class="badge {% if ev.days == 0 %}badge-today{% elif ev.days is not none and ev.days < 0 %}badge-expense{% elif ev.days is not none and ev.days <= 7 %}badge-soon{% else %}badge-future{% endif %}">{% if ev.days is not none and ev.days > 1 %}{{ t('remaining_prefix') }} {{ ev.days }} {{ t('day_word') }}{% elif ev.days == 1 %}{{ t('tomorrow_event') }}{% elif ev.days == 0 %}{{ t('today_is_event') }}{% elif ev.days is not none and ev.days < 0 %}{{ t('ago_prefix') }} {{ ev.days * -1 }} {{ t('day_word') }}{% else %}{{ ev.days_label }}{% endif %}</span>
+        </div>
+        {% if ev.days is not none and ev.days >= 0 %}
+        <div class="countdown-number">{{ ev.days }} <small>{{ t('days_left_word') }}</small></div>
+        {% endif %}
+        <p class="item-text">{{ ev.description or '' }}</p>
+        <div class="muted small">
+          {{ t('date_label') }}: <strong>{{ ev.event_date }}</strong> &middot; {{ t('category_label') }}: {{ ev.category }}
+          {% if ev.remind_before %} &middot; {{ t('remind_before_text') }} {{ ev.remind_before }} {{ t('day_word') }}{% endif %}
+        </div>
+        <div class="item-actions">
+          <a class="btn btn-secondary btn-small" href="{{ url_for('services.events', edit=ev.id) }}">{{ t('edit_btn') }}</a>
+          <form action="{{ url_for('services.events_delete', event_id=ev.id) }}" method="post" class="inline-form confirm-delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="submit" value="{{ t('delete_btn') }}" class="btn btn-danger btn-small" />
+          </form>
+        </div>
+      </article>
+    {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">{{ t('no_events_yet') }}</p>
+  {% endif %}
+</section>
+  </div>
+</div>
+{% endblock %}
