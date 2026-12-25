@@ -32,9 +32,11 @@
               {% endfor %}
             </select>
           </div>
+          {% if not editing or editing.access == 'owner' %}
           <div class="form-group check-group">
             <label><input type="checkbox" name="pinned" value="1" {% if editing and editing.pinned %}checked="checked"{% endif %} /> {{ t('pin_top') }}</label>
           </div>
+          {% endif %}
         </div>
 
         <div class="editor-split">

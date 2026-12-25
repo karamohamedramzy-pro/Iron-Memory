@@ -131,7 +131,9 @@ class IronMemoryTestCase(unittest.TestCase):
         # B يراها لكن لا يستطيع تعديلها ولا حذفها
         client_b = self.app.test_client()
         self.login(client_b, "userb", "secret123")
-        self.assertIn("ملاحظة مشتركة", client_b.get("/notes").get_data(as_text=True))
+        self.assertNotIn("ملاحظة مشتركة", client_b.get("/notes").get_data(as_text=True))
+        self.assertIn("ملاحظة مشتركة",
+                      client_b.get("/notes?view=shared").get_data(as_text=True))
         token_b = self.csrf(client_b, "/finances/new")
         client_b.post("/notes/save", data={
             "id": str(note_id), "title": "مخترقة", "content": "x",
@@ -354,6 +356,56 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertIn("أحدث الملاحظات", services)
         self.assertIn("ملاحظة للقراءة الكاملة", services)
         self.assertIn("الأعضاء", services)
+
+    # --- عرضا الملاحظات: الرئيسية للمالك فقط، والمشتركة للطرفين، والتثبيت للمالك فقط ---
+    def test_shared_views_and_pin_owner_only(self):
+        self.insert_user("userb", "0662222222")
+        self.login(self.client, "demo", "123456")
+        token = self.csrf(self.client, "/notes/new")
+        self.client.post("/notes/save", data={
+            "title": "ملاحظة العرضين", "content": "محتوى", "category": "gym",
+            "csrf_token": token,
+        }, follow_redirects=True)
+        note_id = self.db("SELECT id FROM notes WHERE title='ملاحظة العرضين'")[0][0]
+        token = self.csrf(self.client, "/notes")
+        self.client.post(f"/notes/{note_id}/share", data={
+            "phone": "0662222222", "permission": "write", "csrf_token": token,
+        }, follow_redirects=True)
+
+        # المالك (الشخص الأول): يراها في القائمتين
+        self.assertIn("ملاحظة العرضين", self.client.get("/notes").get_data(as_text=True))
+        self.assertIn("ملاحظة العرضين",
+                      self.client.get("/notes?view=shared").get_data(as_text=True))
+
+        # المستلِم (الشخص الثاني): في المشتركة فقط، لا في الرئيسية
+        client_b = self.app.test_client()
+        self.login(client_b, "userb", "secret123")
+        self.assertNotIn("ملاحظة العرضين", client_b.get("/notes").get_data(as_text=True))
+        self.assertIn("ملاحظة العرضين",
+                      client_b.get("/notes?view=shared").get_data(as_text=True))
+
+        # المستلِم لا تظهر له خانة التثبيت في صفحة التعديل
+        edit_page = client_b.get(f"/notes/{note_id}/edit").get_data(as_text=True)
+        self.assertNotIn('name="pinned"', edit_page)
+
+        # حتى لو أرسل pinned=1 يدوياً: التعديل يمر لكن التثبيت يبقى كما قرر المالك (0)
+        token_b = self.csrf(client_b, "/finances/new")
+        client_b.post("/notes/save", data={
+            "id": str(note_id), "title": "عدّلها المستلم", "content": "جديد",
+            "category": "gym", "pinned": "1", "csrf_token": token_b,
+        }, follow_redirects=True)
+        row = self.db("SELECT title, pinned FROM notes WHERE id=?", (note_id,))[0]
+        self.assertEqual(row[0], "عدّلها المستلم")
+        self.assertEqual(row[1], 0)
+
+        # المالك وحده يثبّت
+        token = self.csrf(self.client, "/notes")
+        self.client.post("/notes/save", data={
+            "id": str(note_id), "title": "عدّلها المستلم", "content": "جديد",
+            "category": "gym", "pinned": "1", "csrf_token": token,
+        }, follow_redirects=True)
+        self.assertEqual(self.db(
+            "SELECT pinned FROM notes WHERE id=?", (note_id,))[0][0], 1)
 
 
 if __name__ == "__main__":

@@ -31,14 +31,18 @@ def notes():
                                    "services.note_edit")
     if legacy:
         return legacy
+    view = request.args.get("view", "mine")
+    if view not in ("mine", "shared"):
+        view = "mine"
     rows, _editing, flash_msg = service.list_notes(
         session["user_id"],
         q=request.args.get("q", "").strip(),
         category=request.args.get("category", "").strip(),
+        view=view,
     )
     if flash_msg:
         flash(flash_msg, "error")
-    return render_template("notes.html", notes=rows,
+    return render_template("notes.html", notes=rows, view=view,
                            q=request.args.get("q", "").strip(),
                            category=request.args.get("category", "").strip(),
                            note_categories=service.NOTE_CATEGORIES)

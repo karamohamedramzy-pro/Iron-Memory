@@ -86,12 +86,17 @@ def get_dashboard_stats(user_id):
 # الملاحظات: قائمة (مع المشاركات)، إضافة، تعديل، حذف، مشاركة، إلغاء مشاركة
 # ---------------------------------------------------------------------------
 
-def list_notes(user_id, q="", category="", edit_id=None):
+def list_notes(user_id, q="", category="", view="mine", edit_id=None):
     """إرجاع (rows, editing, flash_message_or_None). كل ملاحظة مثراة بـ content_html (ماركداون)."""
     conn = get_db()
     try:
-        where = "(n.user_id=? OR s.id IS NOT NULL)"
-        params = [user_id, user_id]
+        if view == "shared":
+            # المشتركة: ما شاركتُه مع غيري (لي) + ما شُرك معي (لغيري) — ولا تظهر للأخير في قائمته الرئيسية
+            where = ("((n.user_id=? AND EXISTS (SELECT 1 FROM note_shares sh "
+                     "WHERE sh.note_id=n.id)) OR s.id IS NOT NULL)")
+        else:
+            where = "n.user_id=?"
+        params = [user_id, user_id]  # الأول للـ JOIN (shared_with_id) والثاني لشرط WHERE
         if category in NOTE_CATEGORIES:
             where += " AND n.category=?"
             params.append(category)
@@ -149,6 +154,9 @@ def save_note(user_id, note_id, title, content, category, pinned):
             if access not in ("owner", "write"):
                 return False, ("لا يمكنك تعديل هذه الملاحظة. "
                                "التعديل مسموح فقط للمالك أو لمن شُركت معه بصلاحية القراءة والكتابة.")
+            if access != "owner":
+                # التثبيت قرار المالك وحده: المستلِم لا يغيّره حتى لو أرسل النموذج pinned=1
+                pinned = _note.get("pinned", 0)
             conn.execute(
                 "UPDATE notes SET title=?, content=?, category=?, pinned=?, "
                 "updated_at=CURRENT_TIMESTAMP WHERE id=?",
@@ -399,6 +407,7 @@ def get_note_for_edit(user_id, note_id):
     try:
         note_obj, access = get_note_access(conn, note_id, user_id)
         if access in ("owner", "write"):
+            note_obj["access"] = access
             return note_obj, None
         if access == "read":
             return None, "هذه الملاحظة مشتركة معك للقراءة فقط، لا يمكنك تعديلها."

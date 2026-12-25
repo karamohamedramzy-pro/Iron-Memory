@@ -180,3 +180,7 @@ a.count-link:hover { text-decoration: none; box-shadow: 0 4px 16px rgba(15,23,42
   position: absolute; width: 1px; height: 1px;
   opacity: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* --- أزرار رأس صفحة الملاحظات مكدّسة عمودياً (إضافة + مشتركة تحتها) --- */
+.head-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; flex: 0 0 auto; }
+.head-actions .btn { text-align: center; }
