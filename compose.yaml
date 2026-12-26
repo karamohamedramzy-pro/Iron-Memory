@@ -1,0 +1,18 @@
+﻿services:
+  iron-memory:
+    image: iron-memory:1.0.0
+    container_name: iron-memory
+    ports:
+      - "5000:5000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
+      IRON_MEMORY_DB: /data/data.db
+      SESSION_COOKIE_SECURE: "false"
+    volumes:
+      - iron_memory_data:/data
+      - iron_memory_uploads:/app/static/uploads
+    restart: unless-stopped
+
+volumes:
+  iron_memory_data:
+  iron_memory_uploads:
