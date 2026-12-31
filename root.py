@@ -29,14 +29,18 @@ def _guide_file(suffix):
 @login_required
 def dashboard():
     uid = session["user_id"]
-    stats, upcoming, recent_tx = service.get_dashboard_stats(uid)
     images, videos = media_service.list_media(uid)
-    return render_template("dashboard.html", stats=stats, upcoming=upcoming,
-                           recent_tx=recent_tx, today=date.today(),
-                           media_images=images, media_videos=videos,
-                           display_settings=media_service.get_display_settings(uid),
-                           latest_notes=service.get_latest_notes(uid, limit=3),
-                           note_categories=service.NOTE_CATEGORIES)
+    latest_notes = service.get_latest_notes(uid, limit=1, pinned_first=False)
+    return render_template(
+        "dashboard.html",
+        today=date.today(),
+        tasks_panel=service.get_tasks_panel(uid),
+        latest_note=latest_notes[0] if latest_notes else None,
+        nearest_event=service.get_nearest_event(uid),
+        media_images=images,
+        media_videos=videos,
+        display_settings=media_service.get_display_settings(uid),
+        note_categories=service.NOTE_CATEGORIES)
 
 
 @bp.route("/services")

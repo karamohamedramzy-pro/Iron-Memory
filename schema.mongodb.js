@@ -113,6 +113,23 @@ db.createCollection("events", {
   },
 });
 
+db.createCollection("tasks", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["userId", "taskDate", "text"],
+      properties: {
+        userId: { bsonType: "int" },
+        taskDate: { bsonType: "string" },
+        text: { bsonType: "string" },
+        done: { bsonType: "bool" },
+        createdAt: { bsonType: "date" },
+      },
+    },
+  },
+});
+db.tasks.createIndex({ userId: 1, taskDate: 1, _id: 1 });
+
 db.createCollection("syncSettings");
 
 // ---------------------------------------------------------------------

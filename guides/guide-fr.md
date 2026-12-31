@@ -39,21 +39,37 @@ qui accompagne cette application.
 
 ## La page d'accueil
 
-Après la connexion, vous voyez en haut une grande image avec
-le **jour, la date et l'heure** dans une petite boîte en
-coin qui ne cache pas l'image. En dessous, des boutons pour
-changer le fond, téléverser vos propres images et vidéos
-depuis votre appareil, et ouvrir le second écran.
+Après la connexion, vous voyez en haut un emplacement avec
+**la date du jour et l'heure**, mis à jour chaque seconde.
 
-Ensuite, dans l'ordre :
+En dessous, il y a deux moitiés côte à côte :
 
-- Vos **prochaines dates** avec le nombre de jours restants.
-- Vos **derniers mouvements d'argent** (revenus et dépenses).
-- Vos **dernières notes** (celles épinglées en premier) avec
-  un bouton pour lire chacune en entier.
-- Des **compteurs** rapides : combien de notes et
-  d'événements vous avez.
-- Des **liens vers les services** pour y aller directement.
+- Dans une moitié : **les tâches du jour**. Appuyez sur **+**
+  pour ajouter une tâche, et sur le cercle à côté d'une tâche
+  pour la marquer terminée (✓). La liste défile s'il y a
+  beaucoup de tâches ; chaque tâche a un bouton de
+  suppression, et il y a un bouton pour toutes les supprimer
+  d'un coup. Chaque tâche reste uniquement pour son jour :
+  si vous ouvrez l'application un autre jour et trouvez des
+  tâches des jours précédents, un **avertissement** vous dit
+  qu'elles ne sont pas les tâches du jour et seront
+  supprimées. Copiez-les d'abord avec le bouton prévu si
+  vous voulez les garder, puis appuyez sur le bouton de
+  suppression finale pour commencer les tâches du nouveau
+  jour. Les anciennes tâches ne sont jamais supprimées sans
+  cet avertissement.
+- Dans l'autre moitié : une carte avec votre **dernière
+  note** et un bouton **« Voir toutes les notes »** qui mène
+  au service des notes, et une autre carte avec votre
+  **date la plus proche** : la prochaine venue avec le
+  nombre de jours restants, ou, s'il n'y en a pas, la
+  dernière date passée.
+
+Sous ces deux moitiés vient le **panneau du second écran**
+comme avant : téléverser des images et des vidéos depuis
+votre appareil, les organiser et les supprimer, et choisir
+le mode d'affichage. Enfin, au centre en bas de la page, un
+grand bouton ouvre tous les services.
 
 ## Les notes 📝
 

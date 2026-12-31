@@ -448,9 +448,130 @@ def delete_event(user_id, event_id):
         conn.close()
 
 
-def get_latest_notes(user_id, limit=3):
+# ---------------------------------------------------------------------------
+# مهام اليوم: قائمة يومية بتاريخها (القديمة تُحذف فقط بعد تحذير ونسخ)
+# ---------------------------------------------------------------------------
+
+def _today_str():
+    return date.today().isoformat()
+
+
+def get_tasks_panel(user_id):
+    """حالة لوحة مهام اليوم: مهام اليوم + مهام قديمة تنتظر قرار الحذف."""
+    today = _today_str()
+    conn = get_db()
+    try:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT * FROM tasks WHERE user_id=? ORDER BY task_date ASC, id ASC",
+            (user_id,))]
+    finally:
+        conn.close()
+    return {
+        "today": today,
+        "today_tasks": [t for t in rows if t["task_date"] == today],
+        "stale_tasks": [t for t in rows if t["task_date"] != today],
+    }
+
+
+def _has_stale_tasks(conn, user_id, today):
+    row = conn.execute(
+        "SELECT COUNT(*) AS c FROM tasks WHERE user_id=? AND task_date != ?",
+        (user_id, today)).fetchone()
+    return bool(row and row["c"])
+
+
+def add_task(user_id, text):
+    text = (text or "").strip()
+    if not text:
+        return False, "اكتب نص المهمة أولاً."
+    today = _today_str()
+    conn = get_db()
+    try:
+        if _has_stale_tasks(conn, user_id, today):
+            return False, ("توجد مهام من أيام سابقة: انسخها أو احذفها نهائياً "
+                           "أولاً لتبدأ مهام اليوم.")
+        conn.execute(
+            "INSERT INTO tasks (user_id, task_date, text) VALUES (?, ?, ?)",
+            (user_id, today, text[:300]))
+        conn.commit()
+        return True, "تمت إضافة المهمة بنجاح."
+    finally:
+        conn.close()
+
+
+def toggle_task(user_id, task_id):
+    conn = get_db()
+    try:
+        conn.execute(
+            "UPDATE tasks SET done = 1 - done WHERE id=? AND user_id=?",
+            (task_id, user_id))
+        conn.commit()
+        return True, ""
+    finally:
+        conn.close()
+
+
+def delete_task(user_id, task_id):
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM tasks WHERE id=? AND user_id=?", (task_id, user_id))
+        conn.commit()
+        return True, "تم حذف المهمة."
+    finally:
+        conn.close()
+
+
+def clear_all_tasks(user_id):
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM tasks WHERE user_id=?", (user_id,))
+        conn.commit()
+        return True, "تم حذف كل المهام."
+    finally:
+        conn.close()
+
+
+def clear_stale_tasks(user_id):
+    """حذف كل مهام الأيام السابقة (≠ اليوم) بعد اطلاع المستخدم عليها."""
+    conn = get_db()
+    try:
+        conn.execute(
+            "DELETE FROM tasks WHERE user_id=? AND task_date != ?",
+            (user_id, _today_str()))
+        conn.commit()
+        return True, "تم حذف المهام القديمة. قائمة مهام اليوم جاهزة."
+    finally:
+        conn.close()
+
+
+def get_nearest_event(user_id):
+    """أقرب حدث قادم (اليوم فما بعده)؛ وإن لم يوجد فآخر حدث مضى."""
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT * FROM events WHERE user_id=? AND event_date >= ? "
+            "ORDER BY event_date ASC, id ASC LIMIT 1",
+            (user_id, _today_str())).fetchone()
+        if row is None:
+            row = conn.execute(
+                "SELECT * FROM events WHERE user_id=? "
+                "ORDER BY event_date DESC, id DESC LIMIT 1",
+                (user_id,)).fetchone()
+        if row is None:
+            return None
+        ev = dict(row)
+        ev["days"], ev["days_label"] = days_remaining(ev["event_date"])
+        return ev
+    finally:
+        conn.close()
+
+
+def get_latest_notes(user_id, limit=3, pinned_first=True):
     """أحدث الملاحظات للعرض في ملخص صفحة الخدمات:
-    المثبتة أولاً ثم الأحدث تعديلاً، مع إمكانية القراءة لمن له الحق."""
+    المثبتة أولاً ثم الأحدث تعديلاً (أو الأحدث فعلياً عند pinned_first=False
+    لبطاقة الصفحة الرئيسية)، مع إمكانية القراءة لمن له الحق."""
+    order = "n.pinned DESC, n.updated_at DESC, n.id DESC" if pinned_first \
+        else "n.updated_at DESC, n.id DESC"
     conn = get_db()
     try:
         rows = [dict(r) for r in conn.execute(
@@ -459,7 +580,7 @@ def get_latest_notes(user_id, limit=3):
             "LEFT JOIN note_shares s ON s.note_id=n.id AND s.shared_with_id=? "
             "LEFT JOIN users u ON u.id=n.user_id "
             "WHERE (n.user_id=? OR s.id IS NOT NULL) "
-            "ORDER BY n.pinned DESC, n.updated_at DESC LIMIT ?",
+            f"ORDER BY {order} LIMIT ?",
             (user_id, user_id, limit))]
         for note in rows:
             if note["user_id"] == user_id:

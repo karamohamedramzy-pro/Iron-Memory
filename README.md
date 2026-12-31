@@ -122,7 +122,7 @@ iron-memory/
 | `auth.py` / `root.py` / `services.py` / `sync.py` / `api.py` | متحكمات الصفحات (Blueprints) رقيقة |
 
 الواجهة الأمامية مقسمة أيضاً حسب المهمة: `static/js/`
-(`confirm`, `notes`, `sidebar`, `clock`, `hero`) و`static/css/`
-(`base`, `components`, `hero`, `services`, `responsive`).
+(`confirm`, `notes`, `sidebar`, `clock`, `tasks`) و`static/css/`
+(`base`, `components`, `home`, `services`, `responsive`).
 
-الاختبارات: `python3 -m unittest discover -s tests -v` (10 اختبارات).
+الاختبارات: `python3 -m unittest discover -s tests -v` (19 اختباراً).

@@ -26,6 +26,9 @@ def collect_user_data(user_id):
             "events": [dict(r) for r in conn.execute(
                 "SELECT title, description, event_date, category, remind_before, created_at "
                 "FROM events WHERE user_id=? ORDER BY event_date ASC", (user_id,))],
+            "tasks": [dict(r) for r in conn.execute(
+                "SELECT task_date, text, done, created_at FROM tasks "
+                "WHERE user_id=? ORDER BY task_date ASC, id ASC", (user_id,))],
         }
         return data
     finally:
@@ -34,7 +37,7 @@ def collect_user_data(user_id):
 
 def import_data(user_id, data):
     """استيراد بيانات JSON (من ملف أو من API خارجي) إلى القاعدة المحلية."""
-    counts = {"notes": 0, "transactions": 0, "events": 0}
+    counts = {"notes": 0, "transactions": 0, "events": 0, "tasks": 0}
     if not isinstance(data, dict):
         return counts
     conn = get_db()
@@ -69,6 +72,14 @@ def import_data(user_id, data):
                      int(e.get("remind_before", 0) or 0)),
                 )
                 counts["events"] += 1
+        for tk in data.get("tasks", []) or []:
+            if isinstance(tk, dict) and str(tk.get("text", "")).strip():
+                conn.execute(
+                    "INSERT INTO tasks (user_id, task_date, text, done) VALUES (?,?,?,?)",
+                    (user_id, str(tk.get("task_date") or date.today().isoformat())[:10],
+                     str(tk["text"])[:300], 1 if tk.get("done") else 0),
+                )
+                counts["tasks"] += 1
         conn.commit()
         return counts
     finally:
@@ -202,7 +213,7 @@ def pull_data(user_id):
             data = data["data"]
         counts = import_data(user_id, data)
         status = (f"تم الجلب بنجاح: {counts['notes']} ملاحظة، "
-                  f"{counts['transactions']} حركة مالية، {counts['events']} حدث")
+                  f"{counts['transactions']} حركة مالية، {counts['events']} حدث، {counts['tasks']} مهمة")
         _save_sync_status(user_id, status)
         return True, (status + ". تنبيه: قد تتكرر السجلات إذا جلبت نفس البيانات مرتين.")
     except json.JSONDecodeError:
@@ -255,6 +266,8 @@ def generate_sql_dump(user_id):
                               "date", "note", "created_at"], "user_id=?"),
             ("events", ["id", "user_id", "title", "description", "event_date",
                         "category", "remind_before", "created_at"], "user_id=?"),
+            ("tasks", ["id", "user_id", "task_date", "text", "done", "created_at"],
+             "user_id=?"),
             ("sync_settings", ["user_id", "api_base_url", "api_endpoint", "api_key",
                                "enabled", "last_sync_at", "last_status"], "user_id=?"),
         ]

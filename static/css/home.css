@@ -1,0 +1,94 @@
+/* ========== الصفحة الرئيسية: تاريخ/وقت في الأعلى + مهام اليوم + بطاقتان ========== */
+/* مساحة التاريخ والوقت أعلى الصفحة */
+.home-datetime {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  text-align: center;
+}
+.home-date { font-size: 1.05rem; font-weight: 700; color: #334155; }
+.home-clock {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: #0f766e;
+  letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* شبكة الصفحة الرئيسية: مهام اليوم في النصف، وبطاقتا الملاحظة والحدث في النصف الآخر */
+.home-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+.home-side { display: grid; gap: 18px; }
+.home-card h2 { margin-bottom: 10px; }
+.home-card-btn { margin-top: 10px; }
+
+/* لوحة مهام اليوم */
+.task-add-form { display: flex; gap: 8px; margin-bottom: 12px; }
+.task-add-form input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px dashed #e2e8f0;
+}
+.task-item:last-child { border-bottom: none; }
+.task-check {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid #94a3b8;
+  background: #fff;
+  color: #16a34a;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  line-height: 1;
+}
+.task-item.done .task-check { border-color: #16a34a; background: #dcfce7; }
+.task-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.task-item.done .task-text { color: #94a3b8; text-decoration: line-through; }
+
+/* تحذير المهام القديمة: تنبيه واضح + نسخ قبل الحذف النهائي */
+.stale-warning {
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.stale-list { margin: 8px 0; padding-inline-start: 22px; max-height: 160px; overflow-y: auto; }
+.stale-date { font-weight: 700; color: #b45309; font-variant-numeric: tabular-nums; }
+.stale-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* زر فتح كل الخدمات: في المنتصف أسفل الصفحة */
+.home-services-center { text-align: center; margin: 26px 0 6px; }
+.btn-big { padding: 12px 34px; font-size: 1.1rem; }
+
+/* على الهاتف: نصفان عموديان */
+@media (max-width: 800px) {
+  .home-split { grid-template-columns: 1fr; }
+  .home-clock { font-size: 1.4rem; }
+}
