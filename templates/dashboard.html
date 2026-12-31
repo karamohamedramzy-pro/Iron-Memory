@@ -2,7 +2,8 @@
 {% block title %}{{ t('home') }} - {{ t('app_name') }}{% endblock %}
 {% block content %}
 
-{# مكان التاريخ والوقت في الأعلى (يُحدَّث كل ثانية عبر clock.js) #}
+{# خلفية ملوّنة تجمع الإضافات الجديدة: التاريخ/الوقت + المهام والبطاقتان + زر الخدمات #}
+<div class="home-new-wrap">
 <section class="panel home-datetime">
   <div class="home-date" id="homeDate">{{ today.strftime('%d/%m/%Y') }}</div>
   <div class="home-clock" id="homeClock">--:--:--</div>
@@ -96,13 +97,19 @@
         </div>
         <span class="badge badge-{% if nearest_event.days == 0 %}today{% elif nearest_event.days is not none and nearest_event.days > 0 %}soon{% else %}expense{% endif %}">{% if nearest_event.days is not none and nearest_event.days > 1 %}{{ t('remaining_prefix') }} {{ nearest_event.days }} {{ t('day_word') }}{% elif nearest_event.days == 1 %}{{ t('tomorrow_event') }}{% elif nearest_event.days == 0 %}{{ t('today_is_event') }}{% elif nearest_event.days is not none and nearest_event.days < 0 %}{{ nearest_event.days_label }}{% else %}{{ nearest_event.days_label }}{% endif %}</span>
       </div>
-      <p class="summary-link"><a href="{{ url_for('services.events') }}">{{ t('events') }} &larr;</a></p>
+      <p class="home-card-btn"><a class="btn btn-primary" href="{{ url_for('services.events') }}">{{ t('events') }} &larr;</a></p>
       {% else %}
       <p class="muted">{{ t('no_events_yet') }}</p>
       {% endif %}
     </section>
   </div>
 </div>
+
+{# زر فتح كل الخدمات: في المنتصف قبل لوحة الشاشة الثانية #}
+<div class="home-services-center">
+  <a class="btn btn-primary btn-big" href="{{ url_for('root.services') }}">{{ t('open_all_services') }}</a>
+</div>
+</div>{# /.home-new-wrap #}
 
 {# تحت التخطيط الجديد: لوحة إدارة الشاشة الثانية كما هي #}
 <section class="panel second-screen-panel" id="second-screen">
@@ -191,8 +198,4 @@
   {% endif %}
 </section>
 
-{# أخيراً في المنتصف أسفل الصفحة: زر فتح كل الخدمات #}
-<div class="home-services-center">
-  <a class="btn btn-primary btn-big" href="{{ url_for('root.services') }}">{{ t('open_all_services') }}</a>
-</div>
 {% endblock %}

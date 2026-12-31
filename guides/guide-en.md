@@ -57,9 +57,11 @@ Below it there are two halves side by side:
 
 Below these two halves comes the **second-screen panel** as
 before: upload pictures and videos from your device, arrange
-and delete them, and choose the display mode. Finally, at
-the bottom center of the page there is a big button to open
-all services.
+and delete them, and choose the display mode. Finally, before the second-screen panel, in the center
+there is a big button to open all services.
+
+- You can switch between **day mode and night mode** with
+  the button at the top, and your choice is remembered.
 
 ## Notes 📝
 

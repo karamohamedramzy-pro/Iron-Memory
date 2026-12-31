@@ -278,6 +278,8 @@
   "task_placeholder": "أضف مهمة جديدة لليوم...",
   "task_undone": "إلغاء إنجاز المهمة",
   "tasks_today_title": "مهام اليوم",
+  "theme_day": "الوضع النهاري",
+  "theme_night": "الوضع الليلي",
   "title_label": "العنوان",
   "title_ph": "مثال: تسوق، راتب، فاتورة كهرباء...",
   "today_expenses_card": "مصاريف اليوم",

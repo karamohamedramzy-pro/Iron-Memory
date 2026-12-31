@@ -157,6 +157,10 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertIn("أقرب حدث", home)
         self.assertIn('id="second-screen"', home)
         self.assertIn("فتح كل الخدمات", home)
+        self.assertIn('class="home-new-wrap"', home)              # الخلفية الملوّنة الجامعة
+        self.assertIn('class="btn btn-primary" href="/events"', home)  # زر المواعيد مثل زر الملاحظات
+        self.assertLess(home.index("فتح كل الخدمات"),
+                        home.index('id="second-screen"'))         # زر الخدمات قبل الشاشة الثانية
         # أزرار وخلفية الهيرو القديمة أُزيلت نهائياً
         self.assertNotIn('id="heroClock"', home)
         self.assertNotIn("تغيير الصورة", home)
@@ -256,6 +260,21 @@ class IronMemoryTestCase(unittest.TestCase):
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn("ملاحظة البطاقة الرئيسية", home)
         self.assertIn("عرض كل الملاحظات", home)
+
+    def test_theme_toggle_and_styles(self):
+        # زر الوضع الليلي/النهاري وملفاته ظاهرة في الصفحات العامة والخاصة
+        for path in ("/about", "/login"):
+            page = self.client.get(path).get_data(as_text=True)
+            self.assertIn('id="themeToggle"', page, path)
+            self.assertIn("css/theme.css", page, path)
+            self.assertIn("js/theme.js", page, path)
+            self.assertIn("iron-theme", page, path)  # تهيئة محفوظة قبل الرسم
+        self.login(self.client, "demo", "123456")
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="themeToggle"', home)
+        self.assertIn("الوضع الليلي", home)
+        notes = self.client.get("/notes").get_data(as_text=True)
+        self.assertIn('id="themeToggle"', notes)
 
     # --- مشاركة الملاحظات والصلاحيات ---
     def test_notes_sharing_permissions(self):

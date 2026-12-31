@@ -1,0 +1,114 @@
+/* ========== الوضع الليلي والنهاري للموقع كله ========== */
+/* يُفعَّل الوضع الليلي بالسمة data-theme="dark" على <html> (تُحفظ في localStorage). */
+/* زر التبديل في الشريط العلوي — يظهر في الوضعين */
+.theme-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.45);
+  color: #fff; border-radius: 14px; padding: 4px 11px;
+  font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+.theme-toggle:hover { background: rgba(255,255,255,.18); }
+.theme-icon { font-size: 14px; line-height: 1; }
+@media (max-width: 800px) { .theme-toggle .theme-label { display: none; } }
+
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="dark"] body { background: #0f172a; color: #e2e8f0; }
+html[data-theme="dark"] .main-content a { color: #5eead4; }
+html[data-theme="dark"] .muted,
+html[data-theme="dark"] .stat-label,
+html[data-theme="dark"] .stat-sub,
+html[data-theme="dark"] .menu-note,
+html[data-theme="dark"] .media-name,
+html[data-theme="dark"] .countdown-number small { color: #94a3b8; }
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .auth-box { background: #1e293b; box-shadow: 0 2px 12px rgba(0,0,0,.35); }
+html[data-theme="dark"] .sep,
+html[data-theme="dark"] .list-item,
+html[data-theme="dark"] .profile-row,
+html[data-theme="dark"] .note-view-actions,
+html[data-theme="dark"] .summary-note { border-color: #334155; }
+html[data-theme="dark"] .item-card,
+html[data-theme="dark"] .media-item,
+html[data-theme="dark"] .media-row { background: #0f172a; border-color: #334155; }
+html[data-theme="dark"] .item-text { color: #cbd5e1; }
+html[data-theme="dark"] .event-card.is-today { background: rgba(245,158,11,.12); }
+html[data-theme="dark"] .countdown-number { color: #2dd4bf; }
+html[data-theme="dark"] .home-date { color: #cbd5e1; }
+html[data-theme="dark"] .home-clock { color: #2dd4bf; }
+html[data-theme="dark"] .text-income { color: #4ade80 !important; }
+html[data-theme="dark"] .text-expense { color: #f87171 !important; }
+html[data-theme="dark"] .flash-success { background: rgba(34,197,94,.15); color: #86efac; border-color: #166534; }
+html[data-theme="dark"] .flash-error { background: rgba(239,68,68,.15); color: #fca5a5; border-color: #991b1b; }
+html[data-theme="dark"] .flash-warning { background: rgba(245,158,11,.15); color: #fcd34d; border-color: #92400e; }
+html[data-theme="dark"] .btn-secondary { background: #334155; color: #e5e7eb; }
+html[data-theme="dark"] .btn-ghost-dark { background: #1e293b; color: #e5e7eb; border-color: #475569; }
+html[data-theme="dark"] input[type="text"],
+html[data-theme="dark"] input[type="password"],
+html[data-theme="dark"] input[type="email"],
+html[data-theme="dark"] input[type="number"],
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="month"],
+html[data-theme="dark"] input[type="file"],
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { background: #0f172a; color: #e5e7eb; border-color: #475569; }
+html[data-theme="dark"] input:focus,
+html[data-theme="dark"] textarea:focus,
+html[data-theme="dark"] select:focus { outline-color: #2dd4bf; border-color: #2dd4bf; }
+html[data-theme="dark"] .demo-box { background: rgba(245,158,11,.10); }
+html[data-theme="dark"] code { background: #334155; color: #e5e7eb; }
+html[data-theme="dark"] .badge-income { background: rgba(34,197,94,.18); color: #86efac; }
+html[data-theme="dark"] .badge-expense { background: rgba(239,68,68,.18); color: #fca5a5; }
+html[data-theme="dark"] .badge-soon { background: rgba(245,158,11,.18); color: #fcd34d; }
+html[data-theme="dark"] .badge-future,
+html[data-theme="dark"] .badge-share-read { background: rgba(59,130,246,.18); color: #93c5fd; }
+html[data-theme="dark"] .badge-share-write { background: rgba(34,197,94,.18); color: #86efac; }
+html[data-theme="dark"] .data-table th { background: #0f172a; color: #e5e7eb; border-bottom-color: #334155; }
+html[data-theme="dark"] .data-table td { border-bottom-color: #334155; }
+html[data-theme="dark"] .filter-links a { background: #334155; color: #cbd5e1; }
+html[data-theme="dark"] .filter-links a.active { background: #0f766e; color: #fff; }
+
+/* مكونات مشتركة وخدمات */
+html[data-theme="dark"] .dots-btn { background: #1e293b; color: #e5e7eb; border-color: #475569; }
+html[data-theme="dark"] .dots-btn:hover { background: #334155; }
+html[data-theme="dark"] .note-menu { background: #1e293b; border-color: #334155; }
+html[data-theme="dark"] .menu-item { color: #e5e7eb; }
+html[data-theme="dark"] .menu-item:hover { background: #334155; }
+html[data-theme="dark"] .share-box { background: rgba(20,184,166,.08); border-color: #115e59; }
+html[data-theme="dark"] .shares-list { border-top-color: #475569; }
+html[data-theme="dark"] .search-bar { background: #1e293b; border-color: #334155; }
+html[data-theme="dark"] .search-bar input[type="text"] { background: #0f172a; }
+html[data-theme="dark"] .search-bar input[type="text"]:focus { background: #0f172a; }
+html[data-theme="dark"] .md-preview { background: #0f172a; border-color: #475569; }
+html[data-theme="dark"] .md-content blockquote { background: rgba(245,158,11,.10); }
+html[data-theme="dark"] .md-content hr { border-top-color: #334155; }
+html[data-theme="dark"] .md-content a { color: #5eead4; }
+html[data-theme="dark"] .month-net-panel { background: #1e293b; border-color: #334155; }
+html[data-theme="dark"] .profile-note { background: rgba(245,158,11,.10); border-color: #92400e; }
+html[data-theme="dark"] .second-screen-panel { border-top-color: #2dd4bf; }
+html[data-theme="dark"] .upload-form { background: #0f172a; border-color: #475569; }
+html[data-theme="dark"] .about-img { border-color: #334155; }
+html[data-theme="dark"] .about-custom-box { background: rgba(59,130,246,.10); border-color: #1d4ed8; }
+html[data-theme="dark"] .about-note-box { background: rgba(245,158,11,.10); border-color: #92400e; }
+html[data-theme="dark"] .dev-icon-btn { color: #e5e7eb; }
+html[data-theme="dark"] .dev-icon-circle { background: rgba(59,130,246,.15); border-color: #1d4ed8; }
+html[data-theme="dark"] .dev-icon-btn.discord .dev-icon-circle { background: rgba(99,102,241,.15); border-color: #4338ca; }
+html[data-theme="dark"] .guide-content th,
+html[data-theme="dark"] .guide-content td { border-color: #334155; }
+
+/* صفحة الخدمات: الشريط العلوي والخلفية (السلايد داكن أصلاً) */
+html[data-theme="dark"] .services-toolbar { background: #1e293b; border-bottom-color: #334155; }
+html[data-theme="dark"] .services-layout { background: #0f172a; }
+
+/* الصفحة الرئيسية: الخلفية الملوّنة ولوحة المهام */
+html[data-theme="dark"] .home-new-wrap {
+  background: linear-gradient(135deg, #134e4a 0%, #0f172a 55%, #1e3a5f 100%);
+  border-color: #115e59;
+  box-shadow: 0 6px 24px rgba(0,0,0,.4);
+}
+html[data-theme="dark"] .task-add-form input[type="text"] { background: #0f172a; border-color: #475569; color: #e5e7eb; }
+html[data-theme="dark"] .task-item { border-bottom-color: #334155; }
+html[data-theme="dark"] .task-check { background: #0f172a; }
+html[data-theme="dark"] .task-item.done .task-check { background: rgba(34,197,94,.18); }
+html[data-theme="dark"] .stale-warning { background: rgba(245,158,11,.10); }
+html[data-theme="dark"] .stale-date { color: #fbbf24; }

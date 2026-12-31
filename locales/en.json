@@ -278,6 +278,8 @@
   "task_placeholder": "Add a new task for today...",
   "task_undone": "Mark as not done",
   "tasks_today_title": "Today's Tasks",
+  "theme_day": "Day mode",
+  "theme_night": "Night mode",
   "title_label": "Title",
   "title_ph": "e.g. shopping, salary, electricity bill...",
   "today_expenses_card": "Today's Expenses",

@@ -278,6 +278,8 @@
   "task_placeholder": "Ajouter une nouvelle tâche pour aujourd'hui...",
   "task_undone": "Marquer comme non terminée",
   "tasks_today_title": "Tâches du jour",
+  "theme_day": "Mode jour",
+  "theme_night": "Mode nuit",
   "title_label": "Titre",
   "title_ph": "ex. : courses, salaire, facture d'électricité...",
   "today_expenses_card": "Dépenses du jour",

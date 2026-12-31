@@ -87,8 +87,20 @@
 .home-services-center { text-align: center; margin: 26px 0 6px; }
 .btn-big { padding: 12px 34px; font-size: 1.1rem; }
 
+/* خلفية ملوّنة تضم كل الإضافات الجديدة في الصفحة الرئيسية */
+.home-new-wrap {
+  background: linear-gradient(135deg, #99f6e4 0%, #ccfbf1 45%, #bae6fd 100%);
+  border: 1px solid #5eead4;
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 20px;
+  box-shadow: 0 6px 24px rgba(15, 118, 110, .14);
+}
+.home-new-wrap .panel { margin-bottom: 0; }
+
 /* على الهاتف: نصفان عموديان */
 @media (max-width: 800px) {
   .home-split { grid-template-columns: 1fr; }
   .home-clock { font-size: 1.4rem; }
+  .home-new-wrap { padding: 12px; }
 }

@@ -2,6 +2,19 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="{{ current_lang }}" lang="{{ current_lang }}" dir="{{ current_dir }}">
 <head>
+<script type="text/javascript">
+(function () {
+  try {
+    var saved = localStorage.getItem('iron-theme');
+    var dark = false;
+    if (saved === 'dark') { dark = true; }
+    else if (saved === null) {
+      if (window.matchMedia) { dark = window.matchMedia('(prefers-color-scheme: dark)').matches; }
+    }
+    if (dark) { document.documentElement.setAttribute('data-theme', 'dark'); }
+  } catch (e) { /* الوضع الافتراضي النهاري */ }
+})();
+</script>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>{% block title %}{{ t('app_name') }}{% endblock %}</title>
@@ -10,6 +23,7 @@
 <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/home.css') }}" />
 <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/services.css') }}" />
 <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/responsive.css') }}" />
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/theme.css') }}" />
 </head>
 <body>
 <div class="topbar">
@@ -31,6 +45,7 @@
         <a href="{{ url_for('i18n.set_language', lang='en', next=request.path) }}" class="{% if current_lang == 'en' %}active{% endif %}">EN</a>
         <a href="{{ url_for('i18n.set_language', lang='fr', next=request.path) }}" class="{% if current_lang == 'fr' %}active{% endif %}">FR</a>
       </span>
+      <button type="button" class="theme-toggle" id="themeToggle" data-day-label="{{ t('theme_day') }}" data-night-label="{{ t('theme_night') }}" title="{{ t('theme_night') }}" aria-label="{{ t('theme_night') }}"><span class="theme-icon" id="themeIcon">&#9790;</span><span class="theme-label" id="themeLabel">{{ t('theme_night') }}</span></button>
       <span class="user-chip">{{ session.get('username', '') }}</span>
       <a class="btn btn-ghost btn-small" href="{{ url_for('auth.logout') }}">{{ t('logout') }}</a>
     </div>
@@ -44,6 +59,7 @@
         <a href="{{ url_for('i18n.set_language', lang='en', next=request.path) }}" class="{% if current_lang == 'en' %}active{% endif %}">EN</a>
         <a href="{{ url_for('i18n.set_language', lang='fr', next=request.path) }}" class="{% if current_lang == 'fr' %}active{% endif %}">FR</a>
       </span>
+      <button type="button" class="theme-toggle" id="themeToggle" data-day-label="{{ t('theme_day') }}" data-night-label="{{ t('theme_night') }}" title="{{ t('theme_night') }}" aria-label="{{ t('theme_night') }}"><span class="theme-icon" id="themeIcon">&#9790;</span><span class="theme-label" id="themeLabel">{{ t('theme_night') }}</span></button>
       <a class="btn btn-ghost btn-small" href="{{ url_for('auth.login') }}">{{ t('login_btn') }}</a>
       <a class="btn btn-accent btn-small" href="{{ url_for('auth.register') }}">{{ t('register_btn') }}</a>
     </div>
@@ -75,6 +91,7 @@
 <script type="text/javascript" src="{{ url_for('static', filename='js/notes.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/clock.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/theme.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/tasks.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/markdown.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/finances.js') }}"></script>
