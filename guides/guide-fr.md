@@ -69,8 +69,11 @@ En dessous, il y a deux moitiés côte à côte :
 Sous ces deux moitiés vient le **panneau du second écran**
 comme avant : téléverser des images et des vidéos depuis
 votre appareil, les organiser et les supprimer, et choisir
-le mode d'affichage. Enfin, au centre en bas de la page, un
+le mode d'affichage. Enfin, avant le panneau du second écran, au centre, un
 grand bouton ouvre tous les services.
+
+- Vous pouvez passer du **mode jour au mode nuit** avec le
+  bouton en haut, et votre choix est mémorisé.
 
 ## Les notes 📝
 
