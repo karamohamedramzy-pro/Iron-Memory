@@ -143,20 +143,119 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 403)
 
     # --- الصفحة الرئيسية والخدمات ---
-    def test_home_hero_and_services_sidebar(self):
+    def test_home_layout_and_daily_tasks(self):
+        from datetime import date as _date, timedelta as _td
         self.login(self.client, "demo", "123456")
         home = self.client.get("/").get_data(as_text=True)
-        self.assertIn("الصفحة الرئيسية", home)
-        self.assertIn('id="heroClock"', home)
-        self.assertIn('id="heroMediaFile"', home)      # زر تغيير الصورة = تحميل من الجهاز
-        self.assertNotIn("home-head", home)             # العنوان القديم أُزيل نهائياً
-        self.assertIn("تغيير الصورة", home)
-        self.assertIn("hero.mp4", home)
+        # التخطيط الجديد: تاريخ/وقت في الأعلى، مهام اليوم، آخر ملاحظة، أقرب حدث،
+        # لوحة الشاشة الثانية، وزر فتح كل الخدمات أخيراً في المنتصف.
+        self.assertIn('id="homeDate"', home)
+        self.assertIn('id="homeClock"', home)
+        self.assertIn("مهام اليوم", home)
+        self.assertIn("أحدث ملاحظة", home)
+        self.assertIn("عرض كل الملاحظات", home)
+        self.assertIn("أقرب حدث", home)
+        self.assertIn('id="second-screen"', home)
+        self.assertIn("فتح كل الخدمات", home)
+        # أزرار وخلفية الهيرو القديمة أُزيلت نهائياً
+        self.assertNotIn('id="heroClock"', home)
+        self.assertNotIn("تغيير الصورة", home)
+        self.assertNotIn("فيديو الخلفية", home)
+        self.assertNotIn("hero.mp4", home)
+
+        # إضافة مهمتين لليوم، إنجاز الأولى، وحذف الثانية
+        token = self.csrf(self.client, "/")
+        self.client.post("/tasks", data={"text": "مهمة الصباح", "csrf_token": token},
+                         follow_redirects=True)
+        self.client.post("/tasks", data={"text": "مهمة المساء", "csrf_token": token},
+                         follow_redirects=True)
+        today = _date.today().isoformat()
+        rows = self.db("SELECT id, text, done FROM tasks WHERE task_date=? ORDER BY id", (today,))
+        self.assertEqual([r[1] for r in rows], ["مهمة الصباح", "مهمة المساء"])
+        self.client.post(f"/tasks/{rows[0][0]}/toggle",
+                         data={"csrf_token": token}, follow_redirects=True)
+        self.assertEqual(self.db("SELECT done FROM tasks WHERE id=?", (rows[0][0],))[0][0], 1)
+        self.assertIn("task-item done", self.client.get("/").get_data(as_text=True))
+        self.client.post(f"/tasks/{rows[1][0]}/delete",
+                         data={"csrf_token": token}, follow_redirects=True)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE id=?", (rows[1][0],))[0][0], 0)
+
+        # مهمة قديمة (أمس): تظهر في تحذير مع نسخ قبل الحذف النهائي، وتمنع إضافة مهام جديدة
+        uid = self.db("SELECT id FROM users WHERE username='demo'")[0][0]
+        yesterday = (_date.today() - _td(days=1)).isoformat()
+        conn = sqlite3.connect(self.db_path)
+        try:
+            conn.execute(
+                "INSERT INTO tasks (user_id, task_date, text) VALUES (?,?,?)",
+                (uid, yesterday, "مهمة الأمس المنسية"))
+            conn.commit()
+        finally:
+            conn.close()
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn("ليست من مهام اليوم", home)
+        self.assertIn("مهمة الأمس المنسية", home)
+        self.assertIn("انسخ المهام القديمة الآن", home)
+        self.assertIn("حذف نهائي للمهام القديمة", home)
+        blocked = self.client.post(
+            "/tasks", data={"text": "مهمة بعد التحذير", "csrf_token": token},
+            follow_redirects=True).get_data(as_text=True)
+        self.assertIn("توجد مهام من أيام سابقة", blocked)
+        self.assertEqual(
+            self.db("SELECT COUNT(*) FROM tasks WHERE text='مهمة بعد التحذير'")[0][0], 0)
+
+        # الحذف النهائي للقديمة فقط، ثم حذف كل مهام اليوم
+        self.client.post("/tasks/clear-stale", data={"csrf_token": token},
+                         follow_redirects=True)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE task_date=?", (yesterday,))[0][0], 0)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE task_date=?", (today,))[0][0], 1)
+        self.client.post("/tasks/clear-all", data={"csrf_token": token},
+                         follow_redirects=True)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks")[0][0], 0)
+
+        # صفحة الخدمات والقائمة الجانبية كما هما
         services = self.client.get("/services").get_data(as_text=True)
         self.assertIn("services-sidebar", services)
         notes = self.client.get("/notes").get_data(as_text=True)
         self.assertIn("services-sidebar", notes)
         self.assertIn("&#8942;", notes)  # النقاط الثلاث
+
+    def test_home_nearest_event_card(self):
+        from datetime import date as _date, timedelta as _td
+        self.login(self.client, "demo", "123456")
+        uid = self.db("SELECT id FROM users WHERE username='demo'")[0][0]
+        conn = sqlite3.connect(self.db_path)
+        try:
+            for title, delta in (("حدث ماضٍ أقدم", -10), ("حدث ماضٍ قريب", -1),
+                                 ("حدث قادم قريب", 5), ("حدث قادم بعيد", 20)):
+                conn.execute(
+                    "INSERT INTO events (user_id, title, event_date, category) VALUES (?,?,?,'عام')",
+                    (uid, title, (_date.today() + _td(days=delta)).isoformat()))
+            conn.commit()
+        finally:
+            conn.close()
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn("حدث قادم قريب", home)          # الأقرب القادم أولاً
+        self.assertNotIn("حدث ماضٍ قريب", home)
+
+        conn = sqlite3.connect(self.db_path)
+        try:
+            conn.execute("DELETE FROM events WHERE event_date >= ?", (_date.today().isoformat(),))
+            conn.commit()
+        finally:
+            conn.close()
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn("حدث ماضٍ قريب", home)          # بلا قادم: آخر حدث مضى
+        self.assertNotIn("حدث ماضٍ أقدم", home)
+
+        # بطاقة أحدث ملاحظة مع زر عرض كل الملاحظات
+        token = self.csrf(self.client, "/notes/new")
+        self.client.post("/notes/save", data={
+            "title": "ملاحظة البطاقة الرئيسية", "content": "محتوى بطاقة الصفحة الرئيسية",
+            "category": "gym", "csrf_token": token,
+        }, follow_redirects=True)
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn("ملاحظة البطاقة الرئيسية", home)
+        self.assertIn("عرض كل الملاحظات", home)
 
     # --- مشاركة الملاحظات والصلاحيات ---
     def test_notes_sharing_permissions(self):

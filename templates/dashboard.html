@@ -1,32 +1,110 @@
 {% extends "base.html" %}
 {% block title %}{{ t('home') }} - {{ t('app_name') }}{% endblock %}
 {% block content %}
-<section class="hero" id="hero">
-  <div class="hero-bg hero-bg-a active" id="heroBgA"></div>
-  <div class="hero-bg hero-bg-b" id="heroBgB"></div>
-  <video id="heroVideo" class="hero-video" muted="muted" loop="loop" playsinline="playsinline" preload="none">
-    <source src="{{ url_for('static', filename='videos/hero.mp4') }}" type="video/mp4" />
-  </video>
-  <div class="hero-overlay"></div>
-  <div class="hero-clockbox" aria-label="{{ t('home') }}">
-    <div class="hero-date" id="heroDate">{{ today.strftime('%d/%m/%Y') }}</div>
-    <div class="hero-clock" id="heroClock">--:--:--</div>
-  </div>
-  <div class="hero-controls">
-    <div class="hero-buttons">
-      <form action="{{ url_for('display.display_upload') }}" method="post" enctype="multipart/form-data" class="hero-upload-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <label class="btn btn-accent" for="heroMediaFile">&#11014; {{ t('change_background') }}</label>
-        <input type="file" id="heroMediaFile" name="file" multiple="multiple" accept="image/*,video/*" class="hidden-file" onchange="this.form.submit()" />
-      </form>
-      <button type="button" class="btn btn-ghost" id="heroVideoBtn" data-video-label="{{ t('video_background') }}" data-stop-label="{{ t('stop_video') }}">&#9654; {{ t('video_background') }}</button>
-      <a class="btn btn-ghost" href="{{ url_for('display.display_page') }}" target="_blank" rel="noopener">&#128250; {{ t('open_second_screen') }}</a>
-      <a class="btn btn-primary" href="{{ url_for('root.services') }}">{{ t('go_services') }}</a>
-    </div>
-    <div class="hero-indicators" id="heroIndicators"></div>
-  </div>
+
+{# مكان التاريخ والوقت في الأعلى (يُحدَّث كل ثانية عبر clock.js) #}
+<section class="panel home-datetime">
+  <div class="home-date" id="homeDate">{{ today.strftime('%d/%m/%Y') }}</div>
+  <div class="home-clock" id="homeClock">--:--:--</div>
 </section>
 
+<div class="home-split">
+  {# النصف الأول: مهام اليوم #}
+  <section class="panel tasks-panel">
+    <div class="panel-head-row">
+      <h2>&#9989; {{ t('tasks_today_title') }}</h2>
+      {% if tasks_panel.today_tasks %}
+      <form action="{{ url_for('services.tasks_clear_all') }}" method="post" class="inline-form confirm-delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-danger btn-small">{{ t('delete_all_tasks') }}</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if tasks_panel.stale_tasks %}
+    <div class="stale-warning" role="alert">
+      <strong>&#9888; {{ t('stale_tasks_warning') }}</strong>
+      <ol class="stale-list">
+        {% for tk in tasks_panel.stale_tasks %}
+        <li><span class="stale-date">{{ tk.task_date }}</span> {{ tk.text }}</li>
+        {% endfor %}
+      </ol>
+      <div class="stale-actions">
+        <button type="button" class="btn btn-secondary btn-small" id="copyStaleBtn"
+                data-copy-label="{{ t('copy_stale_tasks') }}" data-copied-label="{{ t('copied_tasks') }}">{{ t('copy_stale_tasks') }}</button>
+        <form action="{{ url_for('services.tasks_clear_stale') }}" method="post" class="inline-form confirm-delete-stale">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-danger btn-small">{{ t('delete_stale_final') }}</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    <form action="{{ url_for('services.tasks_add') }}" method="post" class="task-add-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="text" name="text" maxlength="300" placeholder="{{ t('task_placeholder') }}" aria-label="{{ t('task_placeholder') }}" />
+      <button type="submit" class="btn btn-accent" title="{{ t('add_task') }}">+</button>
+    </form>
+
+    {% if tasks_panel.today_tasks %}
+    <ul class="task-list">
+      {% for tk in tasks_panel.today_tasks %}
+      <li class="task-item{% if tk.done %} done{% endif %}">
+        <form action="{{ url_for('services.tasks_toggle', task_id=tk.id) }}" method="post" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="task-check" title="{% if tk.done %}{{ t('task_undone') }}{% else %}{{ t('task_done') }}{% endif %}">{% if tk.done %}&#10003;{% else %}&#9713;{% endif %}</button>
+        </form>
+        <span class="task-text">{{ tk.text }}</span>
+        <form action="{{ url_for('services.tasks_delete', task_id=tk.id) }}" method="post" class="inline-form confirm-delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-danger btn-small" title="{{ t('delete_btn') }}">&#128465;</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">{{ t('no_tasks_today') }}</p>
+    {% endif %}
+  </section>
+
+  {# النصف الآخر: آخر ملاحظة + أقرب حدث #}
+  <div class="home-side">
+    <section class="panel home-card">
+      <h2>&#128221; {{ t('latest_note_title') }}</h2>
+      {% if latest_note %}
+      <div class="item-head">
+        <strong>{{ latest_note.title }}</strong>
+        <span class="head-badges">
+          {% if latest_note.pinned %}<span class="badge badge-today">{{ t('pinned_badge') }}</span>{% endif %}
+          {% if latest_note.category in note_categories %}<span class="badge badge-future">{{ t('category_' ~ latest_note.category) }}</span>{% endif %}
+        </span>
+      </div>
+      <div class="md-content note-clamp">{{ latest_note.content_html|safe }}</div>
+      {% else %}
+      <p class="muted">{{ t('no_notes_match') }}</p>
+      {% endif %}
+      <p class="home-card-btn"><a class="btn btn-primary" href="{{ url_for('services.notes') }}">{{ t('view_all_notes') }}</a></p>
+    </section>
+
+    <section class="panel home-card">
+      <h2>&#128197; {{ t('nearest_event_title') }}</h2>
+      {% if nearest_event %}
+      <div class="list-item">
+        <div>
+          <strong>{{ nearest_event.title }}</strong>
+          <div class="muted small">{{ nearest_event.event_date }} &middot; {{ nearest_event.category }}</div>
+        </div>
+        <span class="badge badge-{% if nearest_event.days == 0 %}today{% elif nearest_event.days is not none and nearest_event.days > 0 %}soon{% else %}expense{% endif %}">{% if nearest_event.days is not none and nearest_event.days > 1 %}{{ t('remaining_prefix') }} {{ nearest_event.days }} {{ t('day_word') }}{% elif nearest_event.days == 1 %}{{ t('tomorrow_event') }}{% elif nearest_event.days == 0 %}{{ t('today_is_event') }}{% elif nearest_event.days is not none and nearest_event.days < 0 %}{{ nearest_event.days_label }}{% else %}{{ nearest_event.days_label }}{% endif %}</span>
+      </div>
+      <p class="summary-link"><a href="{{ url_for('services.events') }}">{{ t('events') }} &larr;</a></p>
+      {% else %}
+      <p class="muted">{{ t('no_events_yet') }}</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+{# تحت التخطيط الجديد: لوحة إدارة الشاشة الثانية كما هي #}
 <section class="panel second-screen-panel" id="second-screen">
   <div class="panel-head-row">
     <h2>&#128250; {{ t('second_screen_panel_title') }}</h2>
@@ -113,89 +191,8 @@
   {% endif %}
 </section>
 
-<div class="summary-grid">
-  <section class="panel summary-panel">
-    <h2>&#9203; {{ t('upcoming_events') }}</h2>
-    {% if upcoming %}
-      {% for ev in upcoming %}
-      <div class="list-item">
-        <div>
-          <strong>{{ ev.title }}</strong>
-          <div class="muted small">{{ ev.event_date }} &middot; {{ ev.category }}</div>
-        </div>
-        <span class="badge badge-{% if ev.days == 0 %}today{% elif ev.days is not none and ev.days <= 7 %}soon{% else %}future{% endif %}">{% if ev.days is not none and ev.days > 1 %}{{ t('remaining_prefix') }} {{ ev.days }} {{ t('day_word') }}{% elif ev.days == 1 %}{{ t('tomorrow_event') }}{% elif ev.days == 0 %}{{ t('today_is_event') }}{% else %}{{ ev.days_label }}{% endif %}</span>
-      </div>
-      {% endfor %}
-    {% else %}
-      <p class="muted">{{ t('no_upcoming') }}</p>
-    {% endif %}
-    <p class="summary-link"><a href="{{ url_for('services.events') }}">{{ t('events') }} &larr;</a></p>
-  </section>
-
-  <section class="panel summary-panel">
-    <h2>&#128176; {{ t('latest_transactions') }}</h2>
-    {% if recent_tx %}
-      {% for tx in recent_tx %}
-      <div class="list-item">
-        <div>
-          <strong>{{ tx.title }}</strong>
-          <div class="muted small">{{ tx.date }} &middot; {{ tx.category }}</div>
-        </div>
-        <span class="{% if tx.type == 'income' %}text-income{% else %}text-expense{% endif %}">
-          {% if tx.type == 'income' %}+{% else %}-{% endif %} {{ "%.2f"|format(tx.amount) }} {{ t('currency') }}
-        </span>
-      </div>
-      {% endfor %}
-    {% else %}
-      <p class="muted">{{ t('no_transactions_yet') }}</p>
-    {% endif %}
-    <p class="summary-link"><a href="{{ url_for('services.finances') }}">{{ t('finances') }} &larr;</a></p>
-  </section>
-
-  <section class="panel summary-panel">
-    <h2>&#128221; {{ t('latest_notes_title') }}</h2>
-    {% if latest_notes %}
-      {% for note in latest_notes %}
-      <div class="summary-note">
-        <div class="item-head">
-          <strong>{{ note.title }}</strong>
-          <span class="head-badges">
-            {% if note.pinned %}<span class="badge badge-today">{{ t('pinned_badge') }}</span>{% endif %}
-            {% if note.category in note_categories %}<span class="badge badge-future">{{ t('category_' ~ note.category) }}</span>{% endif %}
-          </span>
-        </div>
-        <div class="md-content note-clamp">{{ note.content_html|safe }}</div>
-        <p class="summary-link">
-          <a class="btn btn-primary btn-small" href="{{ url_for('services.note_view', note_id=note.id) }}">&#128065; {{ t('read_full_note') }}</a>
-        </p>
-      </div>
-      {% endfor %}
-    {% else %}
-      <p class="muted">{{ t('no_notes_match') }}</p>
-    {% endif %}
-  </section>
-</div>
-
-<div class="cards-grid counts-grid">
-  <a class="stat-card count-link" href="{{ url_for('services.members') }}">
-    <div class="stat-label">&#128101; {{ t('members') }}</div>
-    <div class="stat-value">{{ stats.members_count }}</div>
-  </a>
-  <a class="stat-card count-link" href="{{ url_for('services.notes') }}">
-    <div class="stat-label">&#128221; {{ t('notes_count_card') }}</div>
-    <div class="stat-value">{{ stats.notes_count }}</div>
-  </a>
-  <a class="stat-card count-link" href="{{ url_for('services.events') }}">
-    <div class="stat-label">&#128197; {{ t('events_count_card') }}</div>
-    <div class="stat-value">{{ stats.events_count }}</div>
-  </a>
-</div>
-
-<div class="quick-actions">
-  <a class="action-card" href="{{ url_for('services.members') }}"><span>&#128101;</span><strong>{{ t('members') }}</strong><small>{{ t('members_desc') }}</small></a>
-  <a class="action-card" href="{{ url_for('services.notes') }}"><span>&#128221;</span><strong>{{ t('notes') }}</strong><small>{{ t('notes_desc') }}</small></a>
-  <a class="action-card" href="{{ url_for('services.finances') }}"><span>&#128176;</span><strong>{{ t('finances') }}</strong><small>{{ t('finances_desc') }}</small></a>
-  <a class="action-card" href="{{ url_for('services.events') }}"><span>&#128197;</span><strong>{{ t('events') }}</strong><small>{{ t('events_desc') }}</small></a>
-  <a class="action-card" href="{{ url_for('sync.sync_page') }}"><span>&#128268;</span><strong>{{ t('sync_api') }}</strong><small>{{ t('footer_text') }}</small></a>
+{# أخيراً في المنتصف أسفل الصفحة: زر فتح كل الخدمات #}
+<div class="home-services-center">
+  <a class="btn btn-primary btn-big" href="{{ url_for('root.services') }}">{{ t('open_all_services') }}</a>
 </div>
 {% endblock %}

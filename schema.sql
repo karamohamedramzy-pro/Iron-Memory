@@ -133,6 +133,19 @@ CREATE INDEX IF NOT EXISTS idx_member_visits_member
     ON member_visits(member_id, visit_date);
 
 -- ---------------------------------------------------------------------
+-- Daily tasks (home panel)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tasks (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_date  TEXT NOT NULL,
+    text       TEXT NOT NULL,
+    done       INTEGER DEFAULT 0 CHECK (done IN (0, 1)),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_tasks_user_date ON tasks(user_id, task_date, id);
+
+-- ---------------------------------------------------------------------
 -- Sync settings (external database connection per user).
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS sync_settings (

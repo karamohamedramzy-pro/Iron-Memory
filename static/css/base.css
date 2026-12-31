@@ -37,6 +37,13 @@ a:hover { text-decoration: underline; }
   color: #e5e7eb; padding: 7px 12px; border-radius: 8px; font-size: 14px;
 }
 .main-nav a:hover { background: rgba(255,255,255,.14); text-decoration: none; }
+.lang-switch { display: inline-flex; gap: 4px; align-items: center; }
+.lang-switch a {
+  padding: 4px 10px; border-radius: 14px; font-size: 12px; font-weight: 700;
+  border: 1px solid rgba(255,255,255,.45); color: #fff;
+}
+.lang-switch a:hover { text-decoration: none; background: rgba(255,255,255,.15); }
+.lang-switch a.active { background: #f59e0b; color: #111827; border-color: #f59e0b; }
 .user-chip { background: rgba(255,255,255,.16); padding: 5px 12px; border-radius: 20px; font-size: 13px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .main-content { padding-top: 22px; padding-bottom: 40px; min-height: 70vh; }

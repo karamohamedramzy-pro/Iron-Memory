@@ -33,20 +33,33 @@ explained in the video that comes with this app.
 
 ## The home page
 
-When you sign in you will see a large picture at the top with
-the **day, date, and clock** in a small corner box that does
-not hide the picture. Below it are buttons to change the
-background, upload your own pictures and videos from your
-device, and open the second screen.
+When you sign in you will see a place at the top with
+**today's date and the clock**, updated every second.
 
-Then, in order:
+Below it there are two halves side by side:
 
-- Your **next upcoming dates** with how many days remain.
-- Your **latest money movements** (income and expenses).
-- Your **latest notes** (pinned ones first) with a button to
-  read each one in full.
-- Quick **counters**: how many members, notes, and events you have.
-- **Links to the services** to go straight there.
+- In one half: **Today's tasks**. Press **+** to add a task,
+  and press the circle next to any task to mark it done (✓).
+  The list scrolls when tasks are many; each task has a
+  delete button, and there is a button to delete all tasks
+  at once. Each task stays for its own day only: if you open
+  the app on a new day and find tasks from previous days, a
+  **warning** tells you they are not today's tasks and will
+  be deleted. Copy them first with the copy button if you
+  want to keep them, then press the final-delete button to
+  start the new day's tasks. Old tasks are never deleted
+  without this warning.
+- In the other half: a card with your **latest note** and a
+  **“View all notes”** button that takes you to the notes
+  service, and another card with your **nearest date**: the
+  closest upcoming one with how many days remain, or, if
+  none is upcoming, the last date that passed.
+
+Below these two halves comes the **second-screen panel** as
+before: upload pictures and videos from your device, arrange
+and delete them, and choose the display mode. Finally, at
+the bottom center of the page there is a big button to open
+all services.
 
 ## Notes 📝
 
@@ -125,9 +138,8 @@ Then, in order:
     today (a new period then starts today).
   - **Edit** the member's information, and **Delete** the
     member (their visit history is deleted with them).
-- A **Members** counter also appears on the home and
-  services pages, and the service has its own link in the
-  side menu.
+- A **Members** counter also appears on the services
+  page, and the service has its own link in the side menu.
 
 ## Pictures, videos, and the second screen 📺
 

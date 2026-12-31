@@ -10,6 +10,11 @@
       if (!confirm('سيتم إلغاء مشاركة هذه الملاحظة مع هذا الشخص. متابعة؟')) e.preventDefault();
     });
   });
+  document.querySelectorAll('.confirm-delete-stale').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      if (!confirm('تحذير: هذه المهام ليست مهام اليوم وسيتم حذفها نهائياً. هل نسختها أولاً إن أردت الاحتفاظ بها؟ لا يمكن التراجع.')) e.preventDefault();
+    });
+  });
   var pushForm = document.querySelector('.confirm-push');
   if (pushForm) {
     pushForm.addEventListener('submit', function (e) {

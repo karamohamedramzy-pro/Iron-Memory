@@ -124,6 +124,48 @@ def notes_unshare(note_id, share_id):
 # ---------------------------------------------------------------------------
 # المالية: مداخيل ومصاريف اليوم + صافي شهر عند الطلب
 # ---------------------------------------------------------------------------
+# مهام اليوم (لوحة الصفحة الرئيسية)
+# ---------------------------------------------------------------------------
+@bp.route("/tasks", methods=["POST"])
+@login_required
+def tasks_add():
+    ok, msg = service.add_task(session["user_id"], request.form.get("text", ""))
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("root.dashboard"))
+
+
+@bp.route("/tasks/<int:task_id>/toggle", methods=["POST"])
+@login_required
+def tasks_toggle(task_id):
+    service.toggle_task(session["user_id"], task_id)
+    return redirect(url_for("root.dashboard"))
+
+
+@bp.route("/tasks/<int:task_id>/delete", methods=["POST"])
+@login_required
+def tasks_delete(task_id):
+    ok, msg = service.delete_task(session["user_id"], task_id)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("root.dashboard"))
+
+
+@bp.route("/tasks/clear-all", methods=["POST"])
+@login_required
+def tasks_clear_all():
+    ok, msg = service.clear_all_tasks(session["user_id"])
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("root.dashboard"))
+
+
+@bp.route("/tasks/clear-stale", methods=["POST"])
+@login_required
+def tasks_clear_stale():
+    ok, msg = service.clear_stale_tasks(session["user_id"])
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("root.dashboard"))
+
+
+# ---------------------------------------------------------------------------
 @bp.route("/finances")
 @login_required
 def finances():

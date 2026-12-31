@@ -112,6 +112,16 @@ CREATE TABLE IF NOT EXISTS display_settings (
     updated_at       TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS tasks (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_date  TEXT NOT NULL,
+    text       TEXT NOT NULL,
+    done       INTEGER DEFAULT 0 CHECK (done IN (0, 1)),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_tasks_user_date ON tasks(user_id, task_date, id);
+
 CREATE TABLE IF NOT EXISTS sync_settings (
     user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     api_base_url TEXT DEFAULT '',
