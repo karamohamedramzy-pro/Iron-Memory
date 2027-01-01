@@ -1,11 +1,14 @@
-# مخطط Render Blueprint (اختياري): يُنشئ خدمة الويب من هذا الفرع (deploy).
+# إعداد النشر على Render - الذاكرة الحديدية (Iron Memory) — فرع deploy
 # القيم ذات sync: false تطلب إدخالها يدوياً في لوحة Render ولا تُحفظ هنا أبداً.
 services:
   - type: web
     name: iron-memory
     runtime: python
+    branch: deploy
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --bind 0.0.0.0:$PORT app:app --workers 1 --threads 2 --timeout 120
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120
+    plan: free
+    healthCheckPath: /api/v1/health
     envVars:
       - key: SECRET_KEY
         generateValue: true
