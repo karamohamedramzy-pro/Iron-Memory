@@ -62,7 +62,7 @@ class IronMemoryTestCase(unittest.TestCase):
 
     # --- الجلسة والحماية ---
     def test_protected_pages_redirect_to_login(self):
-        for path in ("/", "/services", "/notes", "/finances", "/events", "/sync"):
+        for path in ("/", "/services", "/notes", "/finances", "/events", "/custom-version"):
             resp = self.client.get(path)
             self.assertEqual(resp.status_code, 302, path)
             self.assertTrue(resp.headers["Location"].endswith("/login"), path)
@@ -351,24 +351,43 @@ class IronMemoryTestCase(unittest.TestCase):
         # القراءة مسموحة بالكامل
         self.assertEqual(self.client.get("/notes").status_code, 200)
 
-    def test_google_oauth_button_and_redirect(self):
-        # دون إعدادات Google: لا زر، والمسار يعود لصفحة الدخول بأدب
-        login = self.client.get("/login").get_data(as_text=True)
-        self.assertNotIn("/auth/google", login)
-        resp = self.client.get("/auth/google")
+    def test_custom_version_page_and_own_data_download(self):
+        self.login(self.client, "demo", "123456")
+        page = self.client.get("/custom-version").get_data(as_text=True)
+        self.assertIn("النسخة الخاصة", page)
+        # البريد والهاتف معبآن تلقائياً من حساب demo المزروع محلياً
+        self.assertIn("demo@ironmemory.local", page)
+        self.assertIn("0550000000", page)
+        self.assertIn("wa.me/2135607998", page)
+        self.assertIn("/sync/export", page)
+        # صفحة المزامنة الخارجية حُذفت نهائياً
+        self.assertEqual(self.client.get("/sync").status_code, 404)
+        # مستخدم آخر بملاحظة سرية: تصدير demo يحمل بياناته وحده فقط
+        conn = sqlite3.connect(self.db_path)
+        try:
+            cur = conn.execute(
+                "INSERT INTO users (username, email, phone, password_hash) "
+                "VALUES ('خارجي', 'other@test.local', '0660000000', 'x')")
+            conn.execute(
+                "INSERT INTO notes (user_id, title, content) VALUES (?,?,?)",
+                (cur.lastrowid, "سر المستخدم الآخر", "لا يجب أن يظهر"))
+            conn.commit()
+        finally:
+            conn.close()
+        export = self.client.get("/sync/export").get_data(as_text=True)
+        self.assertIn("مرحباً بك في الذاكرة الحديدية", export)
+        self.assertNotIn("سر المستخدم الآخر", export)
+
+    def test_support_button_returns_to_about(self):
+        token = self.csrf(self.client, "/about")
+        resp = self.client.post("/about/support",
+                                data={"amount": "5", "csrf_token": token})
         self.assertEqual(resp.status_code, 302)
-        self.assertIn("/login", resp.headers["Location"])
-        # مع إعدادات مفعَّلة: الزر ظاهر والتحويل إلى Google بمعرّف العميل وحالة CSRF
-        self.app.config["GOOGLE_CLIENT_ID"] = "test-client-id"
-        self.app.config["GOOGLE_CLIENT_SECRET"] = "test-secret"
-        login = self.client.get("/login").get_data(as_text=True)
-        self.assertIn("/auth/google", login)
-        resp = self.client.get("/auth/google")
-        self.assertEqual(resp.status_code, 302)
-        loc = resp.headers["Location"]
-        self.assertTrue(loc.startswith("https://accounts.google.com/"))
-        self.assertIn("client_id=test-client-id", loc)
-        self.assertIn("state=", loc)
+        self.assertIn("/about", resp.headers["Location"])
+        page = self.client.get("/about").get_data(as_text=True)
+        self.assertIn("دعم المشروع", page)
+        self.assertIn("support-soon", page)
+        self.assertIn("قيد العمل عليه", page)
 
     def test_postgres_sql_translation(self):
         from database import _pg_convert, _pg_prepare

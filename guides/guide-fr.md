@@ -165,17 +165,17 @@ grand bouton ouvre tous les services.
 - Toutes vos données sont enregistrées **sur votre propre
   appareil** ; elles ne le quittent jamais sauf si vous le
   demandez.
-- Sur la page **« Synchronisation externe »**, vous pouvez
-  télécharger une **copie prête de vos données** dans un
-  seul fichier — gardez-la comme sauvegarde ou utilisez-la
-  dans d'autres programmes.
-- Cette version est locale : elle fonctionne sur votre
-  appareil et votre réseau. Si vous voulez que votre
-  application soit accessible depuis internet partout, il
-  faut acheter un **hébergement internet** (comme un
-  serveur VPS) pour y faire tourner l'application en
-  permanence, puis suivre l'explication sur la page de
-  synchronisation elle-même.
+- Sur la page **« Version sur mesure »**, vous pouvez
+  télécharger **uniquement vos données** dans un seul
+  fichier — gardez-la comme sauvegarde en lieu sûr. Les
+  données des autres personnes ne sont jamais téléchargées.
+- Cette version fonctionne sur votre propre appareil, et vos
+  données ne le quittent jamais : vous seul décidez qui y
+  entre, avec votre compte et votre mot de passe. Si vous
+  voulez ouvrir votre application de partout sur internet,
+  cela se fait en louant un **serveur VPS** actif en
+  permanence — expliqué aussi sur la page « Version sur
+  mesure ».
 
 ## La version personnalisée du projet
 
@@ -208,7 +208,7 @@ pour regarder, ou créez un nouveau compte.
 **Où sont enregistrées mes données ?**
 Sur votre propre appareil. Faites régulièrement une copie
 de sauvegarde de vos données depuis la page
-« Synchronisation externe » et gardez-la en lieu sûr.
+« Version sur mesure » (bouton Télécharger mes données) et gardez-la en lieu sûr.
 
 
 ---

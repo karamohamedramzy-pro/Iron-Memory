@@ -183,6 +183,17 @@ a.count-link:hover { text-decoration: none; box-shadow: 0 4px 16px rgba(15,23,42
 .dev-icon-btn:hover .dev-icon-circle { transform: scale(1.06); }
 .about-cta { text-align: center; margin: 0; }
 
+/* --- صفحة النسخة الخاصة: استمارة بجانب شرح تسويقي بسيط --- */
+.custom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.custom-side h3 { margin-top: 0; }
+@media (max-width: 800px) { .custom-grid { grid-template-columns: 1fr; } }
+
+/* --- دعم المشروع في صفحة من نحن --- */
+.support-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.support-form label { margin: 0; }
+.support-form input[type="number"] { width: 180px; margin: 0; }
+.support-soon { color: #dc2626; font-weight: 700; margin-top: 10px; }
+
 /* --- صفحة قراءة دليل الاستعمال --- */
 .guide-panel { max-width: 880px; margin: 0 auto; }
 .guide-actions { display: flex; gap: 8px; flex-wrap: wrap; }

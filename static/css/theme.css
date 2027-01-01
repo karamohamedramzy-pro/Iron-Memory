@@ -112,3 +112,4 @@ html[data-theme="dark"] .task-check { background: #0f172a; }
 html[data-theme="dark"] .task-item.done .task-check { background: rgba(34,197,94,.18); }
 html[data-theme="dark"] .stale-warning { background: rgba(245,158,11,.10); }
 html[data-theme="dark"] .stale-date { color: #fbbf24; }
+html[data-theme="dark"] .support-soon { color: #f87171; }

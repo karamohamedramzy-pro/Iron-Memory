@@ -125,4 +125,4 @@ iron-memory/
 (`confirm`, `notes`, `sidebar`, `clock`, `tasks`) و`static/css/`
 (`base`, `components`, `home`, `services`, `responsive`).
 
-الاختبارات: `python3 -m unittest discover -s tests -v` (23 اختباراً).
+الاختبارات: `python3 -m unittest discover -s tests -v` (24 اختباراً).

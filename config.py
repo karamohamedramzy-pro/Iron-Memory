@@ -46,12 +46,10 @@ class Config:
     DATABASE_URL = (os.environ.get("IRON_MEMORY_DATABASE_URL")
                     or os.environ.get("DATABASE_URL", ""))
     SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
-    SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
-    # مفتاح service_role سرّي جداً: للخادم فقط، لا يصل المتصفح أبداً
-    SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
-    # تسجيل الدخول عبر Google (اختياري: يُفعَّل عند ضبط القيمتين)
-    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
-    GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+    # المفتاح المنشور (Publishable) لمشروع Supabase — من .env/البيئة فقط،
+    # ويقبل أيضاً الاسم القديم SUPABASE_ANON_KEY احتياطاً.
+    SUPABASE_PUBLISHABLE_KEY = (os.environ.get("SUPABASE_PUBLISHABLE_KEY")
+                                or os.environ.get("SUPABASE_ANON_KEY", ""))
     # الوضع التجريبي الوهمي: دخول demo للاطلاع فقط (لا صف في القاعدة، ولا كتابة)
     DEMO_MODE = _env_bool("IRON_MEMORY_DEMO_MODE", True)
     DEMO_USERNAME = os.environ.get("IRON_MEMORY_DEMO_USERNAME", "demo")

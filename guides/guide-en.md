@@ -140,14 +140,15 @@ there is a big button to open all services.
 
 - All your data is saved **on your own device**; it never
   leaves your device unless you ask it to.
-- On the **External sync** page you can download a **ready
-  copy of your data** in a single file — keep it as a backup
-  or use it in other programs.
-- This version is local: it works on your device and your
-  network. If you want your app reachable from the internet
-  anywhere, that requires buying **internet hosting** (such
-  as a VPS server) to run the app on permanently, then
-  following the explanation on the sync page itself.
+- On the **Custom Version** page you can download a **copy
+  of your data only** in a single file — keep it as a safe
+  backup. Nobody else's data is ever downloaded.
+- This version runs on your own device, and your data never
+  leaves it: you alone decide who enters it, with your
+  account and password. If you want to open your app from
+  anywhere on the internet, that is done by renting a
+  **VPS server** that runs all the time — explained on the
+  Custom Version page too.
 
 ## The custom version of the project
 
@@ -177,7 +178,7 @@ a new account.
 
 **Where is my data saved?**
 On your own device. Take a backup copy of your data
-regularly from the “External sync” page and keep it somewhere
+regularly from the “Custom Version” page (Download my data button) and keep it somewhere
 safe.
 
 

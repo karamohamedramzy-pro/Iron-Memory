@@ -39,6 +39,19 @@
   </section>
 
 
+  <!-- دعم المشروع: الدفع قادم في تحديث لاحق، والزر يعيد الزائر لهذه الصفحة -->
+  <section class="panel">
+    <h2>&#10084; {{ t('support_title') }}</h2>
+    <p>{{ t('support_text') }}</p>
+    <form action="{{ url_for('root.about_support') }}" method="post" class="support-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <label for="supportAmount">{{ t('support_amount_label') }}</label>
+      <input type="number" id="supportAmount" name="amount" min="1" step="1" required="required" placeholder="$ 5" />
+      <button type="submit" class="btn btn-accent">{{ t('support_btn') }}</button>
+    </form>
+    <p class="support-soon">&#9203; {{ t('support_soon') }}</p>
+  </section>
+
   <!-- المبرمج والتواصل: أيقونتان بجانب بعضهما -->
   <section class="panel">
     <h2>{{ t('about_dev_title') }}</h2>

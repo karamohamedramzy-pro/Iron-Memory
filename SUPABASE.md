@@ -30,17 +30,16 @@
 | العنصر | من أين | الاستعمال |
 |---|---|---|
 | **Project URL** | Settings ← API ← Project URL | `SUPABASE_URL` |
-| **anon public key** | Settings ← API ← Project API keys | `SUPABASE_ANON_KEY` |
-| **service_role key** | Settings ← API ← Project API keys | `SUPABASE_SERVICE_ROLE_KEY` (سرّي جداً) |
+| **Publishable key** | Settings ← API ← Project API keys | `SUPABASE_PUBLISHABLE_KEY` |
 | **رابط الاتصال بالبوستغريس** | Settings ← Database ← Connection string (وضع **Pooling**، المنفذ 6543) | `IRON_MEMORY_DATABASE_URL` |
 
 - **رابط الاتصال هو الأساسي الآن**: التطبيق يتصل مباشرة به من الخادم
   (عبر محوّل ترجمة SQL في `database.py` يحوّل `?` إلى صيغة PostgreSQL
   ويعالج `INSERT OR IGNORE` و`lastrowid` تلقائياً).
-- مفاتيح `SUPABASE_URL/ANON/SERVICE_ROLE` محفوظة كإعدادات مستقبلاً لمرحلة
-  نقل المصادقة كاملة إلى Supabase Auth؛ التطبيق الحالي لا يحتاجها للعمل.
-- ⚠️ **service_role key = صلاحية كاملة على كل البيانات**: لا تضعه في
-  الكود ولا في المتصفح أبداً، ولا تشاركه مع أحد.
+- `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` محفوظتان لخدمات Supabase
+  اللاحقة (التخزين وغيره عبر مكتبة `supabase` وعميل `supabase_client.py`)؛
+  التطبيق الآن يتصل بالقاعدة مباشرة برابط PostgreSQL أعلاه ولا يحتاج
+  Authentication من Supabase (انظر القسم 6).
 
 ## 3) إضافتها إلى الإعدادات دون أن تُنشر مع الكود
 
@@ -61,8 +60,7 @@
 ```text
 SECRET_KEY                      مفتاح جلسات عشوائي طويل (ألزامي إنتاجياً)
 IRON_MEMORY_DATABASE_URL        رابط Supabase/PostgreSQL (بدونه: SQLite محلي)
-SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY   (مرحلة Auth لاحقاً)
-GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET  (اختياري، لتفعيل زر Google)
+SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY  (خدمات Supabase لاحقاً عبر مكتبة supabase)
 IRON_MEMORY_DEMO_MODE           true/false (افتراضي true)
 IRON_MEMORY_DEMO_PASSWORD       كلمة سر حساب التجربة الوهمي (افتراضي 123456)
 SESSION_COOKIE_SECURE           true على الاستضافة ذات HTTPS
@@ -99,25 +97,25 @@ SESSION_COOKIE_SECURE           true على الاستضافة ذات HTTPS
 - ملاحظة: نسخة SQLite المحلية القديمة ما زالت تبذر مستخدم demo حقيقياً
   محلياً للتجربة السريعة على جهازك؛ على Supabase/PostgreSQL لا يُبذر شيء.
 
-## 6) تسجيل الدخول عبر Google
+## 6) هل نحتاج Supabase Authentication؟ لا — الآن على الأقل
 
-مفعَّل في هذا الفرع مباشرة من التطبيق (OAuth2) عند ضبط القيمتين:
+**الجواب المختصر: لا.** لا نستعمل قسم Authentication في Supabase في هذا
+المشروع، ولا تسجيل Google المرتبط به، للأسباب التالية:
 
-1. من [console.cloud.google.com](https://console.cloud.google.com)
-   ← **APIs & Services ← Credentials ← Create Credentials ← OAuth client ID**
-   (نوع Web application).
-2. في **Authorized redirect URIs** أضف:
-   `http://localhost:5000/auth/google/callback` للتجربة المحلية، و
-   `https://<نطاق-تطبيقك>/auth/google/callback` للإنتاج.
-3. انسخ **Client ID** و**Client Secret** إلى متغيري `GOOGLE_CLIENT_ID`
-   و`GOOGLE_CLIENT_SECRET` (في `.env` محلياً أو بيئة Render).
-4. إعادة تشغيل التطبيق: يظهر زر **«المتابعة عبر Google»** في صفحتي
-   الدخول والتسجيل. أول دخول ينشئ حساباً تلقائياً من بريد Google
-   (دون كلمة سر، ودون رقم هاتف) ويربطه بـ `google_sub`.
+- التطبيق خادم واحد (Flask) يتصل بقاعدة PostgreSQL مباشرة برابط
+  الاتصال؛ حسابات المستخدمين وكلمات سرهم (bcrypt) موجودة أصلاً في
+  جدول `users` وتعمل مجرّبة بالكامل (دخول، تسجيل، جلسات آمنة، والوضع
+  التجريبي الوهمي) — لا حاجة لإعادة بنائها في خدمة خارجية.
+- نقل الهوية إلى Supabase Auth يتطلب ترحيل معرّفات المستخدمين إلى
+  UUID وتحقق JWT عند كل طلب وتغيير طبقة البيانات كلها، مقابل فائدة
+  شبه معدومة لتطبيق خادم واحد؛ يبقى ذلك خياراً مستقبلياً موثقاً في
+  القسم 4 متى احتجنا دخولاً من المتصفح مباشرة أو تطبيق جوال.
+- لذلك حُذف تسجيل Google من هذا الفرع نهائياً (لا زر ولا مسار)،
+  ويبقى الدخول بالبريد/الهاتف/اسم المستخدم وكلمة السر فقط.
 
-بديل مستقبلي: تفعيل Google أصلاً داخل Supabase ← Authentication ←
-Providers ← Google بنفس القيمتين و`https://<project-ref>.supabase.co/auth/v1/callback`
-كـ Redirect URI — يلزم عند الانتقال الكامل لـ Supabase Auth (القسم 4).
+مكتبة `supabase` في `requirements.txt` وعميل `supabase_client.py`
+جاهزان للمستقبل (Storage وغيره) بالمفتاح المنشور، دون أي اعتماد
+على Authentication الآن.
 
 ## 7) الرفع على Render — خطوات موجزة
 
@@ -127,7 +125,7 @@ Providers ← Google بنفس القيمتين و`https://<project-ref>.supabase
    `render.yaml`.
 2. **Environment**: أضف `SECRET_KEY` (أو دعه يُولَّد)،
    `IRON_MEMORY_DATABASE_URL` (رابط Supabase من القسم 2)،
-   `SESSION_COOKIE_SECURE=true`، و`GOOGLE_CLIENT_ID/SECRET` إن أردت Google.
+   `SESSION_COOKIE_SECURE=true`، و`SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` إن أردت خدمات Supabase لاحقاً.
 3. **Deploy** ثم افتح الرابط: أنشئ حسابك الحقيقي من صفحة التسجيل وجرّب
    إضافة ملاحظة ومهمة — يجب أن تظهر في Supabase ← Table Editor.
 4. ⚠️ **تنبيه التخزين**: ملفات الشاشة الثانية المرفوعة

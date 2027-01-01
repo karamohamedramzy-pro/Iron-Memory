@@ -5,8 +5,10 @@
 from datetime import date
 from pathlib import Path
 
-from flask import Blueprint, render_template, send_file, session
+from flask import (Blueprint, flash, redirect, render_template, send_file,
+                   session, url_for)
 
+from database import get_db
 import media_service
 from i18n import current_lang
 import service
@@ -67,6 +69,31 @@ def about_guide():
     guide_text = _guide_file("md").read_text(encoding="utf-8")
     return render_template("guide.html",
                            guide_html=utils.render_markdown(guide_text))
+
+
+@bp.route("/custom-version")
+@login_required
+def custom_version():
+    """صفحة «النسخة الخاصة»: طلب خدمات إضافية عبر واتساب + تحميل بياناتي.
+    البريد ورقم الهاتف يُملآن تلقائياً من حساب المستخدم الحالي."""
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT email, phone FROM users WHERE id=?",
+                           (session["user_id"],)).fetchone()
+    finally:
+        conn.close()
+    return render_template(
+        "custom_version.html",
+        user_email=row["email"] if row else "",
+        user_phone=row["phone"] or "" if row else "")
+
+
+@bp.route("/about/support", methods=["POST"])
+def about_support():
+    """زر دعم المشروع: صفحة إتمام الدفع قادمة في تحديث لاحق — نعيده لمن نحن.
+    هذا الجزء لم يكتمل بعد: نخبره بالحقيقة ونعيده لصفحة «من نحن»."""
+    flash("هذا الجزء ما زال قيد العمل عليه ولم يكتمل بعد. شكراً لك على دعمك للمشروع!", "warning")
+    return redirect(url_for("root.about"))
 
 
 @bp.route("/about/guide/download")

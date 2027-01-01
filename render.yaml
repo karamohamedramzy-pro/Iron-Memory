@@ -18,7 +18,7 @@ services:
         value: "true"
       - key: IRON_MEMORY_DEMO_MODE
         value: "1"
-      - key: GOOGLE_CLIENT_ID
+      - key: SUPABASE_URL
         sync: false
-      - key: GOOGLE_CLIENT_SECRET
+      - key: SUPABASE_PUBLISHABLE_KEY
         sync: false

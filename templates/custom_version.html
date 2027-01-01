@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ t('custom_version') }} - {{ t('app_name') }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>&#11088; {{ t('custom_title') }}</h1>
+</div>
+
+<div class="custom-grid">
+  <section class="panel">
+    <form id="customForm" action="https://wa.me/2135607998" method="get" target="_blank">
+      <label for="custEmail">{{ t('email_label') }}</label>
+      <input type="email" id="custEmail" name="email" value="{{ user_email }}" readonly="readonly" />
+      <label for="custPhone">{{ t('phone_label') }}</label>
+      <input type="text" id="custPhone" name="phone" value="{{ user_phone }}" readonly="readonly" dir="ltr" />
+      <label for="custName">{{ t('your_full_name') }} *</label>
+      <input type="text" id="custName" name="full_name" required="required" />
+      <label for="custPhone2">{{ t('second_phone') }} *</label>
+      <input type="text" id="custPhone2" name="phone2" required="required" dir="ltr" />
+      <label for="custMsg">{{ t('custom_services_label') }} *</label>
+      <textarea id="custMsg" name="message" rows="5" required="required"></textarea>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-accent">&#128172; {{ t('send_whatsapp_btn') }}</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel custom-side">
+    <p>{{ t('custom_intro') }}</p>
+    <h3>&#128274; {{ t('custom_local_title') }}</h3>
+    <p>{{ t('custom_local_text') }}</p>
+    <h3>&#127760; {{ t('custom_online_title') }}</h3>
+    <p>{{ t('custom_online_text') }}</p>
+    <h3>&#11088; {{ t('custom_price_text') }}</h3>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>&#11015; {{ t('download_data_title') }}</h2>
+  <p>{{ t('download_data_text') }}</p>
+  <a class="btn btn-primary" href="{{ url_for('sync.sync_export') }}">{{ t('download_data_btn') }}</a>
+</section>
+
+<script type="text/javascript" src="{{ url_for('static', filename='js/custom_page.js') }}"></script>
+{% endblock %}
