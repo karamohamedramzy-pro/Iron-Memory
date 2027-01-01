@@ -145,7 +145,7 @@
   "fl_unshare_owner_only": "Seul le propriétaire peut retirer le partage.",
   "fl_unshared": "Partage retiré pour cette personne.",
   "fl_username_taken": "Ce nom d'utilisateur est déjà pris. Choisissez-en un autre.",
-  "footer_text": "Vos données restent sur votre appareil — vous seul décidez qui y entre · Gabarits XHTML 1.0 Strict",
+  "footer_text": "Vos données sont conservées en sécurité — et vous seul décidez qui y accède",
   "from_word": "de",
   "fullscreen_btn": "Plein Écran",
   "go_services": "Voir les services",
@@ -291,5 +291,7 @@
   "view_month_btn": "Voir le Net du Mois",
   "view_notes": "Voir et modifier les notes",
   "write_actions": "Vous pouvez modifier — suppression et partage réservés au propriétaire",
-  "your_full_name": "Nom complet"
+  "your_full_name": "Nom complet",
+  "storage_local": "Stockage actuel : local sur ce serveur (SQLite) — essai uniquement, vos données ne sont pas sur Supabase",
+  "storage_supabase": "Stockage actuel : base de données Supabase (PostgreSQL)"
 }

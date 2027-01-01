@@ -145,7 +145,7 @@
   "fl_unshare_owner_only": "Only the note owner can remove sharing.",
   "fl_unshared": "Sharing removed for this person.",
   "fl_username_taken": "This username is already taken. Please choose another one.",
-  "footer_text": "Your data stays on your device — you alone decide who enters it · XHTML 1.0 Strict templates",
+  "footer_text": "Your data is kept safely — and only you decide who accesses it",
   "from_word": "from",
   "fullscreen_btn": "Fullscreen",
   "go_services": "Browse Services",
@@ -291,5 +291,7 @@
   "view_month_btn": "View Monthly Net",
   "view_notes": "View and edit notes",
   "write_actions": "You can edit — deletion and sharing are for the owner only",
-  "your_full_name": "Full name"
+  "your_full_name": "Full name",
+  "storage_local": "Current storage: local on this server (SQLite) — trial only, your data is NOT on Supabase",
+  "storage_supabase": "Current storage: Supabase database (PostgreSQL)"
 }

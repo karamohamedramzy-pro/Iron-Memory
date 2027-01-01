@@ -18,7 +18,3 @@ services:
         value: "true"
       - key: IRON_MEMORY_DEMO_MODE
         value: "1"
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_PUBLISHABLE_KEY
-        sync: false

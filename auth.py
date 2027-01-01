@@ -41,6 +41,14 @@ def _start_session(user_id, username, demo=False):
         session["demo"] = 1
 
 
+def _is_demo_login(username, password):
+    """هل بيانات الدخول هي بيانات الوضع التجريبي الوهمي (demo/123456)؟
+    تُفحص قبل أي بحث في القاعدة، ويُحجز الاسم نفسه عند التسجيل."""
+    return (current_app.config.get("DEMO_MODE", True)
+            and username == current_app.config.get("DEMO_USERNAME", "demo")
+            and password == current_app.config.get("DEMO_PASSWORD", "123456"))
+
+
 @bp.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
@@ -65,6 +73,10 @@ def register():
             return fail("كلمتا المرور غير متطابقتين.")
         if len(password) < 8:
             return fail("كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
+        if username == current_app.config.get("DEMO_USERNAME", "demo"):
+            # الاسم محجوز للوضع التجريبي الوهمي: حساب حقيقي بهذا الاسم
+            # لن يستعمله الدخول أبداً لأن فحص التجربة يسبق القاعدة.
+            return fail("اسم المستخدم هذا مخصص للوضع التجريبي. اختر اسماً آخر.")
 
         conn = get_db()
         try:
@@ -87,7 +99,6 @@ def register():
                 (username, email, phone, generate_password_hash(password), token),
             )
             uid = cur.lastrowid
-            conn.execute("INSERT INTO sync_settings (user_id) VALUES (?)", (uid,))
             conn.commit()
         finally:
             conn.close()
@@ -103,6 +114,14 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        # الوضع التجريبي أولاً وقبل أي استعلام في القاعدة: demo/123456
+        # جلسة وهمية للاطلاع فقط (user_id=-1، بلا أي صف) في كل البيئات —
+        # حتى لو وُجد صف حقيقي قديم بهذا الاسم في قاعدة محلية سابقة
+        # (كان بذرُه يجعل الدخول التجريبي حساباً عادياً قابلاً للكتابة).
+        if _is_demo_login(username, password):
+            _start_session(-1, username, demo=True)
+            flash("أنت الآن في وضع التجربة للاطلاع على التطبيق. لإضافة بياناتك وحفظها، أنشئ حسابك من صفحة التسجيل.", "warning")
+            return redirect(url_for("root.dashboard"))
         conn = get_db()
         try:
             user = conn.execute(
@@ -114,14 +133,6 @@ def login():
         if user and user["password_hash"] and check_password_hash(user["password_hash"], password):
             _start_session(user["id"], user["username"])
             flash("تم تسجيل الدخول بنجاح.", "success")
-            return redirect(url_for("root.dashboard"))
-        # الوضع التجريبي الوهمي: demo/123456 يدخل للاطلاع فقط دون أي صف في
-        # القاعدة (user_id=-1)؛ وكل عمليات الكتابة محجوبة في login_required.
-        if (current_app.config.get("DEMO_MODE", True)
-                and username == current_app.config.get("DEMO_USERNAME", "demo")
-                and password == current_app.config.get("DEMO_PASSWORD", "123456")):
-            _start_session(-1, username, demo=True)
-            flash("أنت الآن في وضع التجربة للاطلاع على التطبيق. لإضافة بياناتك وحفظها، أنشئ حسابك من صفحة التسجيل.", "warning")
             return redirect(url_for("root.dashboard"))
         flash("بيانات الدخول غير صحيحة. تحقق من اسم المستخدم وكلمة المرور.", "error")
         return redirect(url_for("auth.login"))

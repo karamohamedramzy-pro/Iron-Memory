@@ -2,10 +2,10 @@
 """واجهة REST الخاصة بالتطبيق للربط العكسي من أنظمة خارجية:
 GET /api/v1/health و GET /api/v1/data (محمية بترويسة X-API-Key)."""
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 import sync_service
-from database import get_db
+from database import get_db, storage_backend
 
 bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
@@ -26,7 +26,14 @@ def _user_by_token():
 
 @bp.route("/health")
 def api_health():
-    return jsonify({"status": "ok", "app": "الذاكرة الحديدية"})
+    # «storage» يعلن مكان التخزين الفعلي دائماً: supabase-postgresql
+    # أو sqlite-local — لا ادعاءات خفية: ما لم تره هنا ليس مكان بياناتك.
+    return jsonify({
+        "status": "ok",
+        "app": "الذاكرة الحديدية",
+        "storage": storage_backend(),
+        "demo_mode": bool(current_app.config.get("DEMO_MODE", True)),
+    })
 
 
 @bp.route("/data")

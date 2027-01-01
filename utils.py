@@ -29,7 +29,7 @@ def days_remaining(event_date_str):
     """حساب عدد الأيام المتبقية حتى تاريخ الحدث، مع نص عربي احتياطي."""
     try:
         d = datetime.strptime(str(event_date_str)[:10], "%Y-%m-%d").date()
-    except Exception:
+    except (TypeError, ValueError):
         return None, ""
     diff = (d - date.today()).days
     if diff > 1:

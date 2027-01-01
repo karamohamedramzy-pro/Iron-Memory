@@ -34,8 +34,11 @@ qui accompagne cette application.
    session. Les pages privées ne s'ouvrent qu'après une
    connexion correcte.
 
-> Pour essayer rapidement, un compte prêt à l'emploi existe :
-> nom d'utilisateur `demo` et mot de passe `123456`.
+> Pour essayer rapidement, il existe un mode démo en lecture
+> seule : nom d'utilisateur `demo` et mot de passe `123456` —
+> vous pouvez parcourir toute l'application, mais rien n'est
+> enregistré sous ce nom ; créez votre compte depuis la page
+> d'inscription pour ajouter vos données.
 
 ## La page d'accueil
 
@@ -206,7 +209,10 @@ Connectez-vous avec le compte d'essai (`demo` / `123456`)
 pour regarder, ou créez un nouveau compte.
 
 **Où sont enregistrées mes données ?**
-Sur votre propre appareil. Faites régulièrement une copie
+Dans la base de données configurée du serveur : sur Supabase si
+une URL de base est définie, sinon dans un fichier local sur cet
+appareil (essai local uniquement). L'emplacement actuel est
+affiché en bas de chaque page. Faites régulièrement une copie
 de sauvegarde de vos données depuis la page
 « Version sur mesure » (bouton Télécharger mes données) et gardez-la en lieu sûr.
 

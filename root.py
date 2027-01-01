@@ -85,7 +85,7 @@ def custom_version():
     return render_template(
         "custom_version.html",
         user_email=row["email"] if row else "",
-        user_phone=row["phone"] or "" if row else "")
+        user_phone=(row["phone"] or "") if row else "")
 
 
 @bp.route("/about/support", methods=["POST"])

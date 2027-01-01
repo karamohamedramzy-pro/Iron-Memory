@@ -7,7 +7,7 @@ from flask import Flask
 from api import bp as api_bp
 from auth import bp as auth_bp
 from config import Config
-from database import init_db
+from database import init_db, storage_backend, validate_storage_settings
 from display import bp as display_bp
 from errors import register_error_handlers
 from i18n import register_i18n
@@ -24,11 +24,19 @@ def create_app(test_config=None):
         app.config.update(test_config)
     try:
         app.json.ensure_ascii = False
-    except Exception:
+    except AttributeError:
         pass
 
-    # قاعدة البيانات المحلية: إنشاء الجداول والترحيل والبذر
+    # التخزين: نرفض أي إعداد ناقص يوحي بـ Supabase دون رابط قاعدة
+    # حقيقي (بدل التخزين المحلي الصامت)، ثم ننشئ الجداول ونرحّل.
+    validate_storage_settings(
+        app.config.get("DATABASE_URL", ""),
+        app.config.get("SUPABASE_URL", ""),
+        app.config.get("SUPABASE_PUBLISHABLE_KEY", ""),
+    )
     init_db(app.config.get("DATABASE"), app.config.get("DATABASE_URL"))
+    app.logger.info("التخزين الحالي: %s",
+                    storage_backend(app.config.get("DATABASE_URL", "")))
 
     # الترجمة واللغة
     register_i18n(app)

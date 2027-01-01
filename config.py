@@ -45,9 +45,12 @@ class Config:
     # تُضبط من متغيرات البيئة فقط ولا تُوضع قيمها أبداً داخل الكود.
     DATABASE_URL = (os.environ.get("IRON_MEMORY_DATABASE_URL")
                     or os.environ.get("DATABASE_URL", ""))
+    # رابط مشروع Supabase والمفتاح المنشور: تُقرآن لغاية واحدة — كشف
+    # «نية» استعمال Supabase. التطبيق لا يخزّن بهما أبداً (المفتاح المنشور
+    # لتطبيقات المتصفح عبر REST)؛ فإن وُجدا دون DATABASE_URL أوقف
+    # database.validate_storage_settings التشغيلَ بخطأ واضح بدل التخزين
+    # المحلي الصامت الذي يوحي كذباً أن البيانات على Supabase.
     SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
-    # المفتاح المنشور (Publishable) لمشروع Supabase — من .env/البيئة فقط،
-    # ويقبل أيضاً الاسم القديم SUPABASE_ANON_KEY احتياطاً.
     SUPABASE_PUBLISHABLE_KEY = (os.environ.get("SUPABASE_PUBLISHABLE_KEY")
                                 or os.environ.get("SUPABASE_ANON_KEY", ""))
     # الوضع التجريبي الوهمي: دخول demo للاطلاع فقط (لا صف في القاعدة، ولا كتابة)

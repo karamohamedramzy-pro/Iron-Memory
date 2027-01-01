@@ -28,8 +28,10 @@ explained in the video that comes with this app.
    your session completely. Private pages only open after a
    correct sign-in.
 
-> For a quick try there is a ready account: username `demo`
-> and password `123456`.
+> For a quick try there is a browse-only trial mode: username
+> `demo` and password `123456` — you can look around the whole
+> app, but nothing is saved under the trial name; create your
+> account from the registration page to add your own data.
 
 ## The home page
 
@@ -177,7 +179,10 @@ trial account (`demo` / `123456`) to have a look, or create
 a new account.
 
 **Where is my data saved?**
-On your own device. Take a backup copy of your data
+In the server's configured database: on Supabase when a database
+URL is set, otherwise in a local file on this device (local trial
+only). The current storage location is shown at the bottom of
+every page. Take a backup copy of your data
 regularly from the “Custom Version” page (Download my data button) and keep it somewhere
 safe.
 

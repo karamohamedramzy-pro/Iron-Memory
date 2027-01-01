@@ -10,11 +10,9 @@
 --   * PostgreSQL:  import as-is (adjust AUTOINCREMENT -> GENERATED
 --     BY DEFAULT AS IDENTITY if needed).
 --
--- IMPORTANT: the app expects the tables below. The API contract is:
---   GET  /api/...  -> JSON object with keys:
---                     notes, transactions, events
---   POST /api/...  -> accepts the same JSON object.
--- See the sync page inside the app for the exact JSON example.
+-- IMPORTANT: the app expects the tables below (kept in sync with
+-- database.py). Export your own data as JSON from inside the app
+-- (My Version page -> Download my data, /sync/export).
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -110,15 +108,3 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS idx_tasks_user_date ON tasks(user_id, task_date, id);
 
--- ---------------------------------------------------------------------
--- Sync settings (external database connection per user).
--- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS sync_settings (
-    user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    api_base_url TEXT DEFAULT '',
-    api_endpoint TEXT DEFAULT '',
-    api_key      TEXT DEFAULT '',
-    enabled      INTEGER DEFAULT 0,
-    last_sync_at TEXT,
-    last_status  TEXT DEFAULT ''
-);

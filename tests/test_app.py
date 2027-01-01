@@ -20,9 +20,14 @@ class IronMemoryTestCase(unittest.TestCase):
         self.app = create_app({
             "TESTING": True,
             "DATABASE": db_path,
+            "DATABASE_URL": "",
+            "SUPABASE_URL": "",
+            "SUPABASE_PUBLISHABLE_KEY": "",
             "SECRET_KEY": "test-secret-key",
         })
         self.client = self.app.test_client()
+        # حساب حقيقي للاختبارات: دخول demo الوهمي للاطلاع فقط ولا يُبذَر أبداً
+        self.insert_user("tester", "0551112222", "secret123")
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -39,6 +44,10 @@ class IronMemoryTestCase(unittest.TestCase):
         return client.post("/login", data={
             "username": username, "password": password, "csrf_token": token,
         }, follow_redirects=True)
+
+    def login_tester(self):
+        """دخول الفاعل الحقيقي في الاختبارات (وليس demo التجريبي)."""
+        return self.login(self.client, "tester", "secret123")
 
     def db(self, query, params=()):
         conn = sqlite3.connect(self.db_path)
@@ -121,7 +130,7 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertEqual(dl.get_data()[:4], b"%PDF")
 
     def test_login_by_phone_and_logout_destroys_session(self):
-        resp = self.login(self.client, "0550000000", "123456")  # هاتف demo
+        resp = self.login(self.client, "0551112222", "secret123")  # هاتف المختبر الحقيقي
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(self.client.get("/notes").status_code, 200)
         self.client.get("/logout", follow_redirects=True)
@@ -138,14 +147,26 @@ class IronMemoryTestCase(unittest.TestCase):
             self.db("SELECT COUNT(*) FROM users WHERE username='nophone'")[0][0], 0)
 
     def test_csrf_protects_posts(self):
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
         resp = self.client.post("/notes/save", data={"title": "بدون رمز"})
         self.assertEqual(resp.status_code, 403)
 
     # --- الصفحة الرئيسية والخدمات ---
     def test_home_layout_and_daily_tasks(self):
         from datetime import date as _date, timedelta as _td
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
+        # حدث قريب حتى تظهر بطاقة أقرب حدث بزرها (لا بذر بعد اليوم)
+        _uid = self.db("SELECT id FROM users WHERE username='tester'")[0][0]
+        conn = sqlite3.connect(self.db_path)
+        try:
+            conn.execute(
+                "INSERT INTO events (user_id, title, event_date, category) "
+                "VALUES (?,?,?,'عام')",
+                (_uid, "حدث قريب للبطاقة",
+                 (_date.today() + _td(days=5)).isoformat()))
+            conn.commit()
+        finally:
+            conn.close()
         home = self.client.get("/").get_data(as_text=True)
         # التخطيط الجديد: تاريخ/وقت في الأعلى، مهام اليوم، آخر ملاحظة، أقرب حدث،
         # لوحة الشاشة الثانية، وزر فتح كل الخدمات أخيراً في المنتصف.
@@ -185,7 +206,7 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE id=?", (rows[1][0],))[0][0], 0)
 
         # مهمة قديمة (أمس): تظهر في تحذير مع نسخ قبل الحذف النهائي، وتمنع إضافة مهام جديدة
-        uid = self.db("SELECT id FROM users WHERE username='demo'")[0][0]
+        uid = self.db("SELECT id FROM users WHERE username='tester'")[0][0]
         yesterday = (_date.today() - _td(days=1)).isoformat()
         conn = sqlite3.connect(self.db_path)
         try:
@@ -217,6 +238,16 @@ class IronMemoryTestCase(unittest.TestCase):
         self.assertEqual(self.db("SELECT COUNT(*) FROM tasks")[0][0], 0)
 
         # صفحة الخدمات والقائمة الجانبية كما هما
+        # ملاحظة واحدة حتى تظهر قائمة النقاط الثلاث لكل ملاحظة في الصفحة
+        conn = sqlite3.connect(self.db_path)
+        try:
+            conn.execute(
+                "INSERT INTO notes (user_id, title, content, category) "
+                "VALUES (?,?,?,'gym')",
+                (_uid, "ملاحظة لاختبار القائمة", "محتوى الاختبار"))
+            conn.commit()
+        finally:
+            conn.close()
         services = self.client.get("/services").get_data(as_text=True)
         self.assertIn("services-sidebar", services)
         notes = self.client.get("/notes").get_data(as_text=True)
@@ -225,8 +256,8 @@ class IronMemoryTestCase(unittest.TestCase):
 
     def test_home_nearest_event_card(self):
         from datetime import date as _date, timedelta as _td
-        self.login(self.client, "demo", "123456")
-        uid = self.db("SELECT id FROM users WHERE username='demo'")[0][0]
+        self.login_tester()
+        uid = self.db("SELECT id FROM users WHERE username='tester'")[0][0]
         conn = sqlite3.connect(self.db_path)
         try:
             for title, delta in (("حدث ماضٍ أقدم", -10), ("حدث ماضٍ قريب", -1),
@@ -269,7 +300,7 @@ class IronMemoryTestCase(unittest.TestCase):
             self.assertIn("css/theme.css", page, path)
             self.assertIn("js/theme.js", page, path)
             self.assertIn("iron-theme", page, path)  # تهيئة محفوظة قبل الرسم
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn('id="themeToggle"', home)
         self.assertIn("الوضع الليلي", home)
@@ -279,9 +310,9 @@ class IronMemoryTestCase(unittest.TestCase):
     # --- مشاركة الملاحظات والصلاحيات ---
     def test_notes_sharing_permissions(self):
         self.insert_user("userb", "0662222222")
-        # A = demo ينشئ ملاحظة ويشاركها قراءة فقط
-        self.login(self.client, "demo", "123456")
-        token = self.csrf(self.client, "/notes")
+        # A = المختبر ينشئ ملاحظة ويشاركها قراءة فقط
+        self.login_tester()
+        token = self.csrf(self.client, "/notes/new")
         self.client.post("/notes/save", data={
             "title": "ملاحظة مشتركة", "content": "محتوى", "category": "عام",
             "csrf_token": token,
@@ -326,18 +357,16 @@ class IronMemoryTestCase(unittest.TestCase):
 
     # --- اللغات ---
     def test_demo_mode_virtual_readonly(self):
-        # حذف مستخدم demo المزروع: الدخول الوهمي يبقى للاطلاع فقط دون أي صف
-        conn = sqlite3.connect(self.db_path)
-        try:
-            conn.execute("DELETE FROM users WHERE username='demo'")
-            conn.commit()
-        finally:
-            conn.close()
+        # لا يوجد أي حساب demo حقيقي في القاعدة: لم يعد يُبذَر شيء أبداً
+        self.assertEqual(
+            self.db("SELECT COUNT(*) FROM users WHERE username='demo'")[0][0], 0)
         login_resp = self.login(self.client, "demo", "123456")
         # رسالة الوضع التجريبي تظهر في رد الدخول (بعد التوجيه للرئيسية)
         self.assertIn("وضع التجربة", login_resp.get_data(as_text=True))
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn("مهام اليوم", home)
+        # والتذييل يعلن صراحة أن التخزين محلي في هذه البيئة
+        self.assertIn("التخزين الحالي: محلي", home)
         token = self.csrf(self.client, "/")
         resp = self.client.post("/tasks", data={"text": "محاولة كتابة", "csrf_token": token})
         self.assertEqual(resp.status_code, 302)
@@ -348,21 +377,40 @@ class IronMemoryTestCase(unittest.TestCase):
             "csrf_token": token})
         self.assertEqual(resp.status_code, 302)
         self.assertIn("/register", resp.headers["Location"])
+        self.assertEqual(self.db("SELECT COUNT(*) FROM notes")[0][0], 0)
         # القراءة مسموحة بالكامل
         self.assertEqual(self.client.get("/notes").status_code, 200)
 
+        # انحدار صريح للشكوى الأصلية: حتى لو وُجد صف demo حقيقي قديم في
+        # القاعدة (بذر سابق)، الدخول باسمه يبقى وهمياً للاطلاع فقط —
+        # فحص التجربة يسبق بحث القاعدة فلا توجد جلسة حساب عادي أبداً.
+        self.insert_user("demo", "0550000000", "123456")
+        client2 = self.app.test_client()
+        self.login(client2, "demo", "123456")
+        token2 = self.csrf(client2, "/")
+        resp = client2.post("/tasks", data={"text": "محاولة ثانية", "csrf_token": token2})
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/register", resp.headers["Location"])
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks")[0][0], 0)
+
     def test_custom_version_page_and_own_data_download(self):
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
+        # ملاحظة خاصة بالمختبر لتظهر في تصديره وحده
+        token = self.csrf(self.client, "/notes/new")
+        self.client.post("/notes/save", data={
+            "title": "ملاحظة المختبر الخاصة", "content": "بياناتي وحدي",
+            "category": "gym", "csrf_token": token,
+        }, follow_redirects=True)
         page = self.client.get("/custom-version").get_data(as_text=True)
         self.assertIn("النسخة الخاصة", page)
-        # البريد والهاتف معبآن تلقائياً من حساب demo المزروع محلياً
-        self.assertIn("demo@ironmemory.local", page)
-        self.assertIn("0550000000", page)
+        # البريد والهاتف معبآن تلقائياً من حساب المختبر الحالي
+        self.assertIn("tester@test.local", page)
+        self.assertIn("0551112222", page)
         self.assertIn("wa.me/2135607998", page)
         self.assertIn("/sync/export", page)
         # صفحة المزامنة الخارجية حُذفت نهائياً
         self.assertEqual(self.client.get("/sync").status_code, 404)
-        # مستخدم آخر بملاحظة سرية: تصدير demo يحمل بياناته وحده فقط
+        # مستخدم آخر بملاحظة سرية: لا تظهر أبداً في تصدير المختبر
         conn = sqlite3.connect(self.db_path)
         try:
             cur = conn.execute(
@@ -375,7 +423,7 @@ class IronMemoryTestCase(unittest.TestCase):
         finally:
             conn.close()
         export = self.client.get("/sync/export").get_data(as_text=True)
-        self.assertIn("مرحباً بك في الذاكرة الحديدية", export)
+        self.assertIn("ملاحظة المختبر الخاصة", export)
         self.assertNotIn("سر المستخدم الآخر", export)
 
     def test_support_button_returns_to_about(self):
@@ -397,8 +445,22 @@ class IronMemoryTestCase(unittest.TestCase):
         sql, wants = _pg_prepare("INSERT INTO users (username) VALUES (?)")
         self.assertTrue(wants)
         self.assertIn("RETURNING id", sql)
-        sql, wants = _pg_prepare("INSERT INTO sync_settings (user_id) VALUES (?)")
+        sql, wants = _pg_prepare("INSERT INTO display_settings (user_id, mode) VALUES (?, 'images')")
         self.assertFalse(wants)
+        # مخطط PostgreSQL التلقائي PG_SCHEMA: جداول التطبيق كاملة،
+        # بلا أي بقايا للمزايا الملغاة (google_sub / sync_settings)
+        from database import PG_SCHEMA, _pg_value
+        ddl = "\n".join(PG_SCHEMA)
+        for table in ("users", "notes", "note_shares", "transactions", "events",
+                      "display_media", "display_settings", "tasks"):
+            self.assertIn("CREATE TABLE IF NOT EXISTS " + table, ddl)
+        self.assertNotIn("google_sub", ddl)
+        self.assertNotIn("AUTOINCREMENT", ddl)
+        self.assertIn("DROP TABLE IF EXISTS sync_settings", ddl)
+        # تواريخ PostgreSQL تتحول لنصوص ISO كصفوف SQLite (JSON آمنة)
+        from datetime import datetime as _dt
+        self.assertEqual(_pg_value(_dt(2026, 1, 2, 3, 4, 5)), "2026-01-02T03:04:05")
+        self.assertEqual(_pg_value("نص"), "نص")
         sql, wants = _pg_prepare(
             "INSERT OR IGNORE INTO display_settings (user_id, mode) VALUES (?, 'images')")
         self.assertIn("ON CONFLICT DO NOTHING", sql)
@@ -419,6 +481,7 @@ class IronMemoryTestCase(unittest.TestCase):
         resp = self.client.get("/api/v1/health")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.get_json()["status"], "ok")
+        self.assertEqual(resp.get_json()["storage"], "sqlite-local")
         self.assertEqual(self.client.get("/api/v1/data").status_code, 401)
 
     def test_404_page(self):
@@ -428,7 +491,7 @@ class IronMemoryTestCase(unittest.TestCase):
 
     # --- الملاحظات: تصنيف ثابت + عرض ماركداون + فلترة ---
     def test_note_markdown_and_category(self):
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
         token = self.csrf(self.client, "/notes/new")
         self.client.post("/notes/save", data={
             "title": "بروتين اليوم", "content": "اشتريت **واي بروتين** اليوم",
@@ -444,7 +507,7 @@ class IronMemoryTestCase(unittest.TestCase):
 
     # --- المالية: صافي الشهر مخفي ثم يظهر عند اختيار شهر ---
     def test_finances_month_panel(self):
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
         token = self.csrf(self.client, "/finances/new")
         self.client.post("/finances/save", data={
             "type": "income", "title": "اشتراكات نوفمبر", "amount": "15000",
@@ -459,7 +522,12 @@ class IronMemoryTestCase(unittest.TestCase):
 
     # --- تحميل نسخة SQL والمخططات الجاهزة ---
     def test_sql_dump_and_schema_downloads(self):
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
+        token = self.csrf(self.client, "/notes/new")
+        self.client.post("/notes/save", data={
+            "title": "ملاحظة النسخة الاحتياطية", "content": "محتوى النسخة",
+            "category": "gym", "csrf_token": token,
+        }, follow_redirects=True)
         dump = self.client.get("/sync/sql-dump").get_data(as_text=True)
         self.assertIn("CREATE TABLE notes (", dump)
         self.assertIn("INSERT INTO notes", dump)
@@ -473,7 +541,7 @@ class IronMemoryTestCase(unittest.TestCase):
     # --- الشاشة الثانية: رفع صور/فيديو، ترتيب، تفعيل، حذف ---
     def test_display_second_screen_flow(self):
         import io as _io
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
         png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
         mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 128
 
@@ -537,7 +605,7 @@ class IronMemoryTestCase(unittest.TestCase):
 
     # --- قراءة الملاحظة كاملة + ملخص صفحة الخدمات ---
     def test_note_view_and_services_summary(self):
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
         token = self.csrf(self.client, "/notes/new")
         self.client.post("/notes/save", data={
             "title": "ملاحظة للقراءة الكاملة", "content": "هذا هو المحتوى **الكامل** هنا",
@@ -561,7 +629,7 @@ class IronMemoryTestCase(unittest.TestCase):
     # --- عرضا الملاحظات: الرئيسية للمالك فقط، والمشتركة للطرفين، والتثبيت للمالك فقط ---
     def test_shared_views_and_pin_owner_only(self):
         self.insert_user("userb", "0662222222")
-        self.login(self.client, "demo", "123456")
+        self.login_tester()
         token = self.csrf(self.client, "/notes/new")
         self.client.post("/notes/save", data={
             "title": "ملاحظة العرضين", "content": "محتوى", "category": "gym",
@@ -619,18 +687,24 @@ class IronMemoryTestCase(unittest.TestCase):
             return self.client.post("/register",
                                     data={**data, "csrf_token": token}).get_data(as_text=True)
 
-        # إيميل demo مستعمل مسبقاً
-        body = attempt(email="demo@ironmemory.local")
+        # بريد المختبر مستعمل مسبقاً
+        body = attempt(email="tester@test.local")
         self.assertIn("البريد الإلكتروني مستخدم من قبل", body)
         self.assertNotIn("رقم الهاتف هذا مستخدم", body)
 
-        # هاتف demo (بصيغة دولية +213 ستُطبَّع) مستعمل مسبقاً
-        body = attempt(phone="+213550000000")
+        # هاتف المختبر (بصيغة دولية +213 ستُطبَّع) مستعمل مسبقاً
+        body = attempt(phone="+213551112222")
         self.assertIn("رقم الهاتف هذا مستخدم من قبل", body)
 
-        # اسم مستخدم demo مستعمل مسبقاً
-        body = attempt(username="demo")
+        # اسم مستخدم المختبر مستعمل مسبقاً
+        body = attempt(username="tester")
         self.assertIn("اسم المستخدم هذا مستخدم من قبل", body)
+
+        # اسم demo محجوز للوضع التجريبي الوهمي ولا يصبح حساباً حقيقياً
+        body = attempt(username="demo")
+        self.assertIn("مخصص للوضع التجريبي", body)
+        self.assertEqual(
+            self.db("SELECT COUNT(*) FROM users WHERE username='demo'")[0][0], 0)
 
         # رسالة عدم تطابق كلمة السر باقية كما هي
         body = attempt(confirm_password="different123")
@@ -639,6 +713,37 @@ class IronMemoryTestCase(unittest.TestCase):
         # لم يُنشأ أي مستخدم في المحاولات الفاشلة
         self.assertEqual(self.db(
             "SELECT COUNT(*) FROM users WHERE username='newuser1'")[0][0], 0)
+
+
+    def test_storage_validation_and_backend_detection(self):
+        from database import storage_backend, validate_storage_settings
+        # بلا أي إعداد Supabase: SQLite محلي صريح — مسموح ومعلَن عنه
+        validate_storage_settings("", "", "")
+        self.assertEqual(storage_backend(""), "sqlite-local")
+        # مع رابط قاعدة حقيقي: Supabase/PostgreSQL (بوجود المفتاح أو دونه)
+        validate_storage_settings("postgresql://u:p@h:6543/db",
+                                  "https://x.supabase.co", "sb_publishable_x")
+        self.assertEqual(storage_backend("postgresql://u:p@h/db"),
+                         "supabase-postgresql")
+        self.assertEqual(storage_backend("postgres://u:p@h/db"),
+                         "supabase-postgresql")
+        # «نية» Supabase دون رابط قاعدة: مرفوض صراحة بدل التخزين
+        # المحلي الصامت الذي يوهم أن البيانات على Supabase
+        with self.assertRaises(RuntimeError):
+            validate_storage_settings("", "https://x.supabase.co",
+                                      "sb_publishable_x")
+        with self.assertRaises(RuntimeError):
+            validate_storage_settings("", "", "sb_publishable_x")
+        with self.assertRaises(RuntimeError):
+            create_app({
+                "TESTING": True, "DATABASE": self.db_path + "-bad",
+                "DATABASE_URL": "", "SUPABASE_URL": "https://x.supabase.co",
+                "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_x",
+            })
+        # /api/v1/health يعلن التخزين الفعلي ووضع التجربة
+        health = self.client.get("/api/v1/health").get_json()
+        self.assertEqual(health["storage"], "sqlite-local")
+        self.assertTrue(health["demo_mode"])
 
 
 if __name__ == "__main__":
