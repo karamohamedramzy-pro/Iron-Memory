@@ -233,13 +233,18 @@ def validate_storage_settings(db_url="", supabase_url="", supabase_key=""):
     if (supabase_url or supabase_key) and not (
             db_url or "").startswith(("postgres://", "postgresql://")):
         raise RuntimeError(
-            "إعداد تخزين ناقص ومضلل: وُجد SUPABASE_URL أو "
-            "SUPABASE_PUBLISHABLE_KEY دون رابط قاعدة بيانات. المفتاح "
-            "المنشور وحده لا يخزّن أي بيانات في Supabase. الحل: أضف "
-            "IRON_MEMORY_DATABASE_URL (رابط اتصال PostgreSQL من مشروعك "
-            "في Supabase ← زر Connect ← Session pooler) إلى ملف .env أو "
-            "إلى متغيرات بيئة الاستضافة، أو احذف متغيرَي SUPABASE_* "
-            "واعمل بملف SQLite المحلي للتجربة فقط.")
+            "إعداد تخزين ناقص: وُجد SUPABASE_URL أو "
+            "SUPABASE_PUBLISHABLE_KEY دون رابط قاعدة بيانات، والمفتاح "
+            "المنشور وحده لا يخزّن شيئاً في Supabase — فرفضتُ التشغيل "
+            "بدل التخزين المحلي الصامت. اختر أحد الحلّين:\n"
+            "1) للتخزين الحقيقي على Supabase: أضف إلى ملف .env سطراً "
+            "واحداً (من supabase.com ← مشروعك ← زر Connect ← "
+            "Session pooler، واستبدل <db-password> بكلمة سر القاعدة):\n"
+            "   IRON_MEMORY_DATABASE_URL=postgresql://postgres."
+            "<project-ref>:<db-password>@<region>.pooler.supabase.com:6543/postgres\n"
+            "2) للعمل المحلي بـ SQLite فقط: احذف سطري SUPABASE_URL "
+            "و SUPABASE_PUBLISHABLE_KEY من ملف .env (أو علّقهما "
+            "بإضافة # في أول السطر) ثم شغّل من جديد.")
 
 
 def _pg_value(value):
