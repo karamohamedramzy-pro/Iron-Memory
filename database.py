@@ -1,108 +1,20 @@
 # -*- coding: utf-8 -*-
 """طبقة قاعدة البيانات: الاتصال، إنشاء الجداول، الترحيل.
 هذه هي الطبقة الوحيدة التي تعرف تفاصيل التخزين؛ بقية الوحدات تستعملها عبر دوالها.
-التخزين الفعلي واحد من اثنين لا ثالث لهما:
-  * PostgreSQL على Supabase عند ضبط DATABASE_URL (رابط اتصال بكلمة سر القاعدة)،
-  * ملف SQLite محلي عند غيابه — للتجربة المحلية فقط، ويُعلَن عنه صراحة في
-    رد /api/v1/health وتذييل الصفحات حتى لا يظن أحد أن بياناته على Supabase."""
+التخزين الوحيد في المشروع هو PostgreSQL (على Supabase في النشر) عبر
+رابط الاتصال في متغير IRON_MEMORY_DATABASE_URL — لا توجد أي قاعدة
+محلية ولا أي سقوط صامت: بلا رابط مضبوط يرفض التطبيق البدء أصلاً
+(validate_storage_settings)."""
 
 import os
 import re
-import sqlite3
 from datetime import date, datetime
 
 from flask import current_app, has_app_context
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_DATABASE = os.path.join(BASE_DIR, "data.db")
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    username      TEXT UNIQUE NOT NULL,
-    email         TEXT UNIQUE NOT NULL,
-    phone         TEXT,
-    password_hash TEXT NOT NULL,
-    api_token     TEXT,
-    created_at    TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS notes (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    title      TEXT NOT NULL,
-    content    TEXT,
-    category   TEXT DEFAULT 'عام',
-    pinned     INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS note_shares (
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,
-    note_id           INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-    owner_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    shared_with_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    permission        TEXT NOT NULL DEFAULT 'read'
-                      CHECK (permission IN ('read', 'write')),
-    created_at        TEXT DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (note_id, shared_with_id)
-);
-
-CREATE TABLE IF NOT EXISTS transactions (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    type        TEXT NOT NULL CHECK (type IN ('income', 'expense')),
-    title       TEXT NOT NULL,
-    amount      REAL NOT NULL,
-    category    TEXT DEFAULT 'عام',
-    date        TEXT NOT NULL,
-    note        TEXT,
-    created_at  TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS events (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    title          TEXT NOT NULL,
-    description    TEXT,
-    event_date     TEXT NOT NULL,
-    category       TEXT DEFAULT 'عام',
-    remind_before  INTEGER DEFAULT 0,
-    created_at     TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS display_media (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    kind          TEXT NOT NULL CHECK (kind IN ('image', 'video')),
-    filename      TEXT NOT NULL,
-    original_name TEXT DEFAULT '',
-    sort_order    INTEGER DEFAULT 0,
-    created_at    TEXT DEFAULT CURRENT_TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_display_media_user
-    ON display_media(user_id, kind, sort_order);
-
-CREATE TABLE IF NOT EXISTS display_settings (
-    user_id          INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    mode             TEXT DEFAULT 'images' CHECK (mode IN ('images', 'video')),
-    active_video_id  INTEGER,
-    updated_at       TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS tasks (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    task_date  TEXT NOT NULL,
-    text       TEXT NOT NULL,
-    done       INTEGER DEFAULT 0 CHECK (done IN (0, 1)),
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_tasks_user_date ON tasks(user_id, task_date, id);
-
-"""
-# مخطط PostgreSQL (Supabase): يطابق SCHEMA أعلاه ويُنشأ تلقائياً عند أول
+# مخطط PostgreSQL (Supabase): مخطط التطبيق الوحيد، يُنشأ تلقائياً عند أول
 # تشغيل (انظر init_db)؛ ملف schema.supabase.sql في الجذر مرجع مطابق له.
 PG_SCHEMA = [
     # بقايا مزايا ملغاة تُحذف من أي قاعدة قديمة عند أول بدء تشغيل
@@ -188,12 +100,6 @@ PG_SCHEMA = [
 ]
 
 
-def resolve_db_path(db_path=None):
-    if db_path:
-        return db_path
-    if has_app_context():
-        return current_app.config.get("DATABASE", DEFAULT_DATABASE)
-    return DEFAULT_DATABASE
 
 
 def _pg_url(db_url=None):
@@ -213,50 +119,36 @@ def is_postgres(db_url=None):
 
 
 
-def storage_backend(db_url=None):
-    """اسم التخزين الفعلي الذي سيُستعمل: supabase-postgresql أو sqlite-local.
-    يُعرَض في /api/v1/health وتذييل الصفحات حتى يكون مكان البيانات واضحاً دائماً."""
-    return "supabase-postgresql" if is_postgres(db_url) else "sqlite-local"
 
 
-def validate_storage_settings(db_url="", supabase_url="", supabase_key=""):
-    """رفض «التخزين الصامت الخاطئ» قبل بدء التشغيل.
+def validate_storage_settings(db_url=""):
+    """التحقق قبل بدء التشغيل أن رابط قاعدة PostgreSQL مضبوط فعلاً.
 
-    إن ضبط صاحب التشغيل SUPABASE_URL أو المفتاح المنشور دون رابط قاعدة
-    البيانات، فهو يظن أن البيانات على Supabase بينما التطبيق سيخزّن في ملف
-    محلي بصمت — نوقف التشغيل بخطأ صريح بدل ذلك.
-
-    لماذا لا يكفي المفتاح المنشور؟ المفتاح Publishable مخصص لتطبيقات
-    المتصفح عبر REST مع قواعد RLS؛ أما هذا الخادم فيتصل بـ PostgreSQL
-    مباشرة عبر psycopg2، ولا يملك إلا رابط الاتصال (الذي يحمل كلمة سر
-    قاعدة البيانات) أن يفتح هذا الاتصال. المفتاح وحده لا يخزّن شيئاً."""
-    if (supabase_url or supabase_key) and not (
-            db_url or "").startswith(("postgres://", "postgresql://")):
+    المشروع بلا أي تخزين محلي: التخزين الوحيد PostgreSQL (Supabase في
+    النشر). غياب الرابط أو صيغته الخاطئة خطأ إعداد نوقف عنده برسالة
+    تشرح الحل بدل أي سقوط صامت لمكان آخر."""
+    if not (db_url or "").startswith(("postgres://", "postgresql://")):
         raise RuntimeError(
-            "إعداد تخزين ناقص: وُجد SUPABASE_URL أو "
-            "SUPABASE_PUBLISHABLE_KEY دون رابط قاعدة بيانات، والمفتاح "
-            "المنشور وحده لا يخزّن شيئاً في Supabase — فرفضتُ التشغيل "
-            "بدل التخزين المحلي الصامت. اختر أحد الحلّين:\n"
-            "1) للتخزين الحقيقي على Supabase: أضف إلى ملف .env سطراً "
-            "واحداً (من supabase.com ← مشروعك ← زر Connect ← "
-            "Session pooler، واستبدل <db-password> بكلمة سر القاعدة):\n"
+            "لا يوجد رابط قاعدة بيانات PostgreSQL مضبوط، والمشروع لا "
+            "يخزّن محلياً أبداً. أضف إلى ملف .env (محلياً) أو إلى "
+            "متغيرات بيئة الاستضافة (Render) سطراً واحداً:\n"
             "   IRON_MEMORY_DATABASE_URL=postgresql://postgres."
             "<project-ref>:<db-password>@<region>.pooler.supabase.com:6543/postgres\n"
-            "2) للعمل المحلي بـ SQLite فقط: احذف سطري SUPABASE_URL "
-            "و SUPABASE_PUBLISHABLE_KEY من ملف .env (أو علّقهما "
-            "بإضافة # في أول السطر) ثم شغّل من جديد.")
+            "تجده في supabase.com ← مشروعك ← زر Connect ← Session "
+            "pooler (استبدل <db-password> بكلمة سر القاعدة).")
+
 
 
 def _pg_value(value):
     """تحويل قيم PostgreSQL (تواريخ/أوقات) إلى نصوص ISO حتى تبقى النتائج
-    قابلة للعرض في القوالب والتسلسل JSON مثل صفوف SQLite تماماً."""
+    قابلة للعرض في القوالب وللتسلسل JSON كنصوص عادية."""
     if isinstance(value, (datetime, date)):
         return value.isoformat()
     return value
 
 
 class PgRow(dict):
-    """صف PostgreSQL يدعم الوصول بالاسم وبالترتيب الرقمي مثل sqlite3.Row."""
+    """صف PostgreSQL يدعم الوصول بالاسم وبالترتيب الرقمي (واجهة نتائج موحدة)."""
 
     def __getitem__(self, key):
         if isinstance(key, int):
@@ -289,7 +181,7 @@ def _pg_prepare(sql):
 
 
 class _PgResult:
-    """غلاف نتيجة psycopg2 بواجهة sqlite3.Cursor نفسها (lastrowid/fetch*)."""
+    """غلاف نتيجة psycopg2 بواجهة موحدة (lastrowid/fetch*)."""
 
     def __init__(self, cur, first=None, has_first=False):
         self._cur = cur
@@ -320,8 +212,8 @@ class _PgResult:
         return iter(self.fetchall())
 
 
-class _PgConnection:
-    """اتصال Supabase/PostgreSQL يترجم SQL التطبيق (SQLite) تلقائياً."""
+class PostgresConnection:
+    """اتصال Supabase/PostgreSQL يترجم SQL التطبيق (الاستفهام ? إلى %s) تلقائياً."""
 
     def __init__(self, url):
         import psycopg2
@@ -355,15 +247,14 @@ class _PgConnection:
         self._conn.close()
 
 
-def get_db(db_path=None, db_url=None):
-    """فتح اتصال: PostgreSQL/Supabase عند ضبط DATABASE_URL، وإلا SQLite المحلية."""
+def get_db(db_url=None):
+    """فتح اتصال PostgreSQL — قاعدة التطبيق الوحيدة (لا تخزين محلي أبداً)."""
     url = _pg_url(db_url)
-    if url.startswith(("postgres://", "postgresql://")):
-        return _PgConnection(url)
-    conn = sqlite3.connect(resolve_db_path(db_path))
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    if not is_postgres(url):
+        raise RuntimeError(
+            "لا يوجد رابط قاعدة بيانات PostgreSQL مضبوط. أضف "
+            "IRON_MEMORY_DATABASE_URL إلى ملف .env أو متغيرات البيئة.")
+    return PostgresConnection(url)
 
 
 def _remove_legacy_demo(conn):
@@ -374,39 +265,18 @@ def _remove_legacy_demo(conn):
         "AND email='demo@ironmemory.local'")
 
 
-def _migrate(conn):
-    """ترحيل قواعد قديمة: إضافة عمود الهاتف وفهرس تفرده إن غابا،
-    وحذف آثار مزايا أُلغيت (جدول sync_settings الخاص بالمزامنة الخارجية
-    حُذف نهائياً؛ وعمود google_sub لم يعد يُنشأ في المخططات الجديدة)."""
-    cols = [r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
-    if "phone" not in cols:
-        conn.execute("ALTER TABLE users ADD COLUMN phone TEXT")
+
+
+def init_db(db_url=None):
+    """إنشاء جداول PostgreSQL الغائبة والترحيل عند كل بدء تشغيل (آمنة للتكرار).
+
+    التخزين الوحيد PostgreSQL (Supabase في النشر): تُنشأ الجداول
+    تلقائياً من PG_SCHEMA عند أول اتصال، ويُحذف أي حساب demo قديم
+    مزروع، ولا يُبذَر أي مستخدم أبداً."""
+    conn = get_db(db_url)
     try:
-        conn.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone "
-            "ON users(phone) WHERE phone IS NOT NULL"
-        )
-    except sqlite3.Error:
-        pass
-    conn.execute("DROP TABLE IF EXISTS sync_settings")
-
-
-
-def init_db(db_path=None, db_url=None):
-    """إنشاء الجداول والترحيل عند كل بدء تشغيل (آمنة للتكرار).
-
-    PostgreSQL/Supabase: تُنشأ الجداول الغائبة تلقائياً من PG_SCHEMA عند
-    أول اتصال — لا حاجة للصق أي SQL يدوياً في لوحة Supabase، ويبقى ملف
-    schema.supabase.sql مرجعاً مطابقاً له. ولا يُبذَر أي مستخدم في أي
-    بيئة: حساب demo وهمي داخل الجلسة فقط (انظر auth.py)."""
-    conn = get_db(db_path, db_url)
-    try:
-        if is_postgres(db_url):
-            for statement in PG_SCHEMA:
-                conn.execute(statement)
-        else:
-            conn.executescript(SCHEMA)
-            _migrate(conn)
+        for statement in PG_SCHEMA:
+            conn.execute(statement)
         _remove_legacy_demo(conn)
         conn.commit()
     finally:

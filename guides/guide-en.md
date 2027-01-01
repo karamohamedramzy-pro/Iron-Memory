@@ -179,10 +179,9 @@ trial account (`demo` / `123456`) to have a look, or create
 a new account.
 
 **Where is my data saved?**
-In the server's configured database: on Supabase when a database
-URL is set, otherwise in a local file on this device (local trial
-only). The current storage location is shown at the bottom of
-every page. Take a backup copy of your data
+In the server's PostgreSQL database (Supabase). The app has no
+local storage at all: without a database URL it does not start.
+The storage location is shown at the bottom of every page. Take a backup copy of your data
 regularly from the “Custom Version” page (Download my data button) and keep it somewhere
 safe.
 

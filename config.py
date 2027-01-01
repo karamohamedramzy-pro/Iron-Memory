@@ -38,21 +38,14 @@ _load_dotenv()
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "iron-memory-dev-secret-change-in-production")
-    DATABASE = os.environ.get(
-        "IRON_MEMORY_DB", os.path.join(BASE_DIR, "data.db")
-    )
-    # قاعدة حقيقية على Supabase/PostgreSQL (المرحلة الثانية — فرع deploy).
-    # تُضبط من متغيرات البيئة فقط ولا تُوضع قيمها أبداً داخل الكود.
+    # قاعدة البيانات الوحيدة: PostgreSQL على Supabase في النشر.
+    # لا يوجد أي تخزين محلي في المشروع؛ تُضبط من متغيرات البيئة فقط
+    # ولا تُوضع قيمتها أبداً داخل الكود، وبدونها يرفض التطبيق البدء.
     DATABASE_URL = (os.environ.get("IRON_MEMORY_DATABASE_URL")
                     or os.environ.get("DATABASE_URL", ""))
-    # رابط مشروع Supabase والمفتاح المنشور: تُقرآن لغاية واحدة — كشف
-    # «نية» استعمال Supabase. التطبيق لا يخزّن بهما أبداً (المفتاح المنشور
-    # لتطبيقات المتصفح عبر REST)؛ فإن وُجدا دون DATABASE_URL أوقف
-    # database.validate_storage_settings التشغيلَ بخطأ واضح بدل التخزين
-    # المحلي الصامت الذي يوحي كذباً أن البيانات على Supabase.
-    SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
-    SUPABASE_PUBLISHABLE_KEY = (os.environ.get("SUPABASE_PUBLISHABLE_KEY")
-                                or os.environ.get("SUPABASE_ANON_KEY", ""))
+    # ملاحظة مقصودة: لا نقرأ SUPABASE_URL ولا المفتاح المنشور
+    # (Publishable) أبداً — ذاك للمتصفحات عبر REST، وخادمنا يتصل بـ
+    # PostgreSQL مباشرة برابط DATABASE_URL أعلاه فقط.
     # الوضع التجريبي الوهمي: دخول demo للاطلاع فقط (لا صف في القاعدة، ولا كتابة)
     DEMO_MODE = _env_bool("IRON_MEMORY_DEMO_MODE", True)
     DEMO_USERNAME = os.environ.get("IRON_MEMORY_DEMO_USERNAME", "demo")

@@ -209,10 +209,10 @@ Connectez-vous avec le compte d'essai (`demo` / `123456`)
 pour regarder, ou créez un nouveau compte.
 
 **Où sont enregistrées mes données ?**
-Dans la base de données configurée du serveur : sur Supabase si
-une URL de base est définie, sinon dans un fichier local sur cet
-appareil (essai local uniquement). L'emplacement actuel est
-affiché en bas de chaque page. Faites régulièrement une copie
+Dans la base de données PostgreSQL du serveur (Supabase).
+L'application n'a aucun stockage local : sans URL de base, elle
+ne démarre pas du tout. L'emplacement est affiché en bas de
+chaque page. Faites régulièrement une copie
 de sauvegarde de vos données depuis la page
 « Version sur mesure » (bouton Télécharger mes données) et gardez-la en lieu sûr.
 

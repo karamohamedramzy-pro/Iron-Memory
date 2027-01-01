@@ -1,36 +1,88 @@
 # -*- coding: utf-8 -*-
 """اختبارات تلقائية للذاكرة الحديدية — تشغيل: python -m unittest discover -s tests -v
-تعتمد قاعدة بيانات SQLite مؤقتة معزولة لكل اختبار (لا تمس data.db الحقيقية)."""
+تعتمد خادم PostgreSQL حقيقياً مؤقتاً (ثنائياته: PGBIN_DIR أو
+/home/user/.pgbin/bin أو PATH) — لا SQLite في أي مكان في المشروع."""
 
+import os
 import re
-import sqlite3
+import shutil
+import socket
+import subprocess
 import tempfile
+import time
 import unittest
 
+import psycopg2
 from werkzeug.security import generate_password_hash
 
 from factory import create_app
 
 
+def _find_pg_bin():
+    """العثور على ثنائيات خادم PostgreSQL (initdb/pg_ctl/postgres)."""
+    for cand in (os.environ.get("PGBIN_DIR", ""), "/home/user/.pgbin/bin"):
+        if cand and all(os.path.exists(os.path.join(cand, n))
+                        for n in ("initdb", "pg_ctl", "postgres")):
+            return cand
+    found = shutil.which("initdb")
+    if found and shutil.which("pg_ctl") and shutil.which("postgres"):
+        return os.path.dirname(found)
+    raise RuntimeError(
+        "ثنائيات خادم PostgreSQL غير موجودة لتشغيل اختبارات التكامل: "
+        "ثبّت PostgreSQL محلياً أو ضع مجلد bin الخاص به في PGBIN_DIR.")
+
+
 class IronMemoryTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # خادم PostgreSQL حقيقي مؤقت لكل الاختبارات (نفس محرك الإنتاج)
+        cls._pg_bin = _find_pg_bin()
+        cls._pg_tmp = tempfile.mkdtemp(prefix="iron-pg-")
+        cls._pg_data = os.path.join(cls._pg_tmp, "data")
+        cls._pg_log = os.path.join(cls._pg_tmp, "server.log")
+        env = dict(os.environ, LANG="C", LC_ALL="C")
+        subprocess.run([os.path.join(cls._pg_bin, "initdb"), "-D", cls._pg_data,
+                        "-U", "postgres", "--auth=trust", "-E", "UTF8"],
+                       check=True, capture_output=True, env=env)
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        cls._pg_port = probe.getsockname()[1]
+        probe.close()
+        subprocess.run([os.path.join(cls._pg_bin, "pg_ctl"), "-D", cls._pg_data,
+                        "-o", f"-k {cls._pg_tmp} -p {cls._pg_port}",
+                        "-l", cls._pg_log, "-w", "start"],
+                       check=True, capture_output=True, env=env)
+        cls.db_uri = (f"postgresql://postgres@/postgres"
+                      f"?host={cls._pg_tmp}&port={cls._pg_port}")
+        deadline = time.time() + 15
+        while True:
+            try:
+                psycopg2.connect(cls.db_uri).close()
+                break
+            except psycopg2.Error:
+                if time.time() > deadline:
+                    raise
+                time.sleep(0.2)
+
+    @classmethod
+    def tearDownClass(cls):
+        subprocess.run([os.path.join(cls._pg_bin, "pg_ctl"), "-D", cls._pg_data,
+                        "-m", "fast", "-w", "stop"], capture_output=True)
+        shutil.rmtree(cls._pg_tmp, ignore_errors=True)
+
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        db_path = self._tmp.name + "/test.db"
-        self.db_path = db_path
         self.app = create_app({
             "TESTING": True,
-            "DATABASE": db_path,
-            "DATABASE_URL": "",
-            "SUPABASE_URL": "",
-            "SUPABASE_PUBLISHABLE_KEY": "",
+            "DATABASE_URL": self.db_uri,
             "SECRET_KEY": "test-secret-key",
         })
         self.client = self.app.test_client()
+        # عزل كامل بين الاختبارات: تفريغ كل الجداول بعد إنشائها وقبل كل اختبار
+        self.exec_sql(
+            "TRUNCATE TABLE users, notes, note_shares, transactions, events, "
+            "display_media, display_settings, tasks RESTART IDENTITY CASCADE")
         # حساب حقيقي للاختبارات: دخول demo الوهمي للاطلاع فقط ولا يُبذَر أبداً
         self.insert_user("tester", "0551112222", "secret123")
-
-    def tearDown(self):
-        self._tmp.cleanup()
 
     # --- أدوات مساعدة ---
     def csrf(self, client, path):
@@ -49,25 +101,43 @@ class IronMemoryTestCase(unittest.TestCase):
         """دخول الفاعل الحقيقي في الاختبارات (وليس demo التجريبي)."""
         return self.login(self.client, "tester", "secret123")
 
-    def db(self, query, params=()):
-        conn = sqlite3.connect(self.db_path)
+    def exec_sql(self, sql, params=()):
+        """تنفيذ كتابة مفردة على قاعدة اختبار PostgreSQL والالتزام بها."""
+        conn = psycopg2.connect(self.db_uri)
         try:
-            return conn.execute(query, params).fetchall()
+            cur = conn.cursor()
+            cur.execute(sql, params)
+            conn.commit()
+        finally:
+            conn.close()
+
+    def exec_sql_returning_id(self, sql, params=()):
+        """تنفيذ إدخال وإرجاع معرّفه (id) المولّد."""
+        conn = psycopg2.connect(self.db_uri)
+        try:
+            cur = conn.cursor()
+            cur.execute(sql + " RETURNING id", params)
+            new_id = cur.fetchone()[0]
+            conn.commit()
+            return new_id
+        finally:
+            conn.close()
+
+    def db(self, query, params=()):
+        conn = psycopg2.connect(self.db_uri)
+        try:
+            cur = conn.cursor()
+            cur.execute(query, params)
+            return cur.fetchall()
         finally:
             conn.close()
 
     def insert_user(self, username, phone, password="secret123"):
-        conn = sqlite3.connect(self.db_path)
-        try:
-            conn.execute(
-                "INSERT INTO users (username, email, phone, password_hash, api_token) "
-                "VALUES (?,?,?,?,?)",
-                (username, username + "@test.local", phone,
-                 generate_password_hash(password), "tok-" + username),
-            )
-            conn.commit()
-        finally:
-            conn.close()
+        self.exec_sql(
+            "INSERT INTO users (username, email, phone, password_hash, api_token) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (username, username + "@test.local", phone,
+             generate_password_hash(password), "tok-" + username))
 
     # --- الجلسة والحماية ---
     def test_protected_pages_redirect_to_login(self):
@@ -157,16 +227,11 @@ class IronMemoryTestCase(unittest.TestCase):
         self.login_tester()
         # حدث قريب حتى تظهر بطاقة أقرب حدث بزرها (لا بذر بعد اليوم)
         _uid = self.db("SELECT id FROM users WHERE username='tester'")[0][0]
-        conn = sqlite3.connect(self.db_path)
-        try:
-            conn.execute(
-                "INSERT INTO events (user_id, title, event_date, category) "
-                "VALUES (?,?,?,'عام')",
-                (_uid, "حدث قريب للبطاقة",
-                 (_date.today() + _td(days=5)).isoformat()))
-            conn.commit()
-        finally:
-            conn.close()
+        self.exec_sql(
+            "INSERT INTO events (user_id, title, event_date, category) "
+            "VALUES (%s,%s,%s,'عام')",
+            (_uid, "حدث قريب للبطاقة",
+             (_date.today() + _td(days=5)).isoformat()))
         home = self.client.get("/").get_data(as_text=True)
         # التخطيط الجديد: تاريخ/وقت في الأعلى، مهام اليوم، آخر ملاحظة، أقرب حدث،
         # لوحة الشاشة الثانية، وزر فتح كل الخدمات أخيراً في المنتصف.
@@ -195,27 +260,22 @@ class IronMemoryTestCase(unittest.TestCase):
         self.client.post("/tasks", data={"text": "مهمة المساء", "csrf_token": token},
                          follow_redirects=True)
         today = _date.today().isoformat()
-        rows = self.db("SELECT id, text, done FROM tasks WHERE task_date=? ORDER BY id", (today,))
+        rows = self.db("SELECT id, text, done FROM tasks WHERE task_date=%s ORDER BY id", (today,))
         self.assertEqual([r[1] for r in rows], ["مهمة الصباح", "مهمة المساء"])
         self.client.post(f"/tasks/{rows[0][0]}/toggle",
                          data={"csrf_token": token}, follow_redirects=True)
-        self.assertEqual(self.db("SELECT done FROM tasks WHERE id=?", (rows[0][0],))[0][0], 1)
+        self.assertEqual(self.db("SELECT done FROM tasks WHERE id=%s", (rows[0][0],))[0][0], 1)
         self.assertIn("task-item done", self.client.get("/").get_data(as_text=True))
         self.client.post(f"/tasks/{rows[1][0]}/delete",
                          data={"csrf_token": token}, follow_redirects=True)
-        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE id=?", (rows[1][0],))[0][0], 0)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE id=%s", (rows[1][0],))[0][0], 0)
 
         # مهمة قديمة (أمس): تظهر في تحذير مع نسخ قبل الحذف النهائي، وتمنع إضافة مهام جديدة
         uid = self.db("SELECT id FROM users WHERE username='tester'")[0][0]
         yesterday = (_date.today() - _td(days=1)).isoformat()
-        conn = sqlite3.connect(self.db_path)
-        try:
-            conn.execute(
-                "INSERT INTO tasks (user_id, task_date, text) VALUES (?,?,?)",
-                (uid, yesterday, "مهمة الأمس المنسية"))
-            conn.commit()
-        finally:
-            conn.close()
+        self.exec_sql(
+            "INSERT INTO tasks (user_id, task_date, text) VALUES (%s,%s,%s)",
+            (uid, yesterday, "مهمة الأمس المنسية"))
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn("ليست من مهام اليوم", home)
         self.assertIn("مهمة الأمس المنسية", home)
@@ -231,23 +291,18 @@ class IronMemoryTestCase(unittest.TestCase):
         # الحذف النهائي للقديمة فقط، ثم حذف كل مهام اليوم
         self.client.post("/tasks/clear-stale", data={"csrf_token": token},
                          follow_redirects=True)
-        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE task_date=?", (yesterday,))[0][0], 0)
-        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE task_date=?", (today,))[0][0], 1)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE task_date=%s", (yesterday,))[0][0], 0)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks WHERE task_date=%s", (today,))[0][0], 1)
         self.client.post("/tasks/clear-all", data={"csrf_token": token},
                          follow_redirects=True)
         self.assertEqual(self.db("SELECT COUNT(*) FROM tasks")[0][0], 0)
 
         # صفحة الخدمات والقائمة الجانبية كما هما
         # ملاحظة واحدة حتى تظهر قائمة النقاط الثلاث لكل ملاحظة في الصفحة
-        conn = sqlite3.connect(self.db_path)
-        try:
-            conn.execute(
-                "INSERT INTO notes (user_id, title, content, category) "
-                "VALUES (?,?,?,'gym')",
-                (_uid, "ملاحظة لاختبار القائمة", "محتوى الاختبار"))
-            conn.commit()
-        finally:
-            conn.close()
+        self.exec_sql(
+            "INSERT INTO notes (user_id, title, content, category) "
+            "VALUES (%s,%s,%s,'gym')",
+            (_uid, "ملاحظة لاختبار القائمة", "محتوى الاختبار"))
         services = self.client.get("/services").get_data(as_text=True)
         self.assertIn("services-sidebar", services)
         notes = self.client.get("/notes").get_data(as_text=True)
@@ -258,26 +313,17 @@ class IronMemoryTestCase(unittest.TestCase):
         from datetime import date as _date, timedelta as _td
         self.login_tester()
         uid = self.db("SELECT id FROM users WHERE username='tester'")[0][0]
-        conn = sqlite3.connect(self.db_path)
-        try:
-            for title, delta in (("حدث ماضٍ أقدم", -10), ("حدث ماضٍ قريب", -1),
-                                 ("حدث قادم قريب", 5), ("حدث قادم بعيد", 20)):
-                conn.execute(
-                    "INSERT INTO events (user_id, title, event_date, category) VALUES (?,?,?,'عام')",
-                    (uid, title, (_date.today() + _td(days=delta)).isoformat()))
-            conn.commit()
-        finally:
-            conn.close()
+        for title, delta in (("حدث ماضٍ أقدم", -10), ("حدث ماضٍ قريب", -1),
+                             ("حدث قادم قريب", 5), ("حدث قادم بعيد", 20)):
+            self.exec_sql(
+                "INSERT INTO events (user_id, title, event_date, category) VALUES (%s,%s,%s,'عام')",
+                (uid, title, (_date.today() + _td(days=delta)).isoformat()))
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn("حدث قادم قريب", home)          # الأقرب القادم أولاً
         self.assertNotIn("حدث ماضٍ قريب", home)
 
-        conn = sqlite3.connect(self.db_path)
-        try:
-            conn.execute("DELETE FROM events WHERE event_date >= ?", (_date.today().isoformat(),))
-            conn.commit()
-        finally:
-            conn.close()
+        self.exec_sql("DELETE FROM events WHERE event_date >= %s",
+                      (_date.today().isoformat(),))
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn("حدث ماضٍ قريب", home)          # بلا قادم: آخر حدث مضى
         self.assertNotIn("حدث ماضٍ أقدم", home)
@@ -335,12 +381,12 @@ class IronMemoryTestCase(unittest.TestCase):
             "id": str(note_id), "title": "مخترقة", "content": "x",
             "category": "عام", "csrf_token": token_b,
         }, follow_redirects=True)
-        self.assertEqual(self.db("SELECT title FROM notes WHERE id=?", (note_id,))[0][0],
+        self.assertEqual(self.db("SELECT title FROM notes WHERE id=%s", (note_id,))[0][0],
                          "ملاحظة مشتركة")
         token_b = self.csrf(client_b, "/finances/new")
         client_b.post(f"/notes/{note_id}/delete", data={"csrf_token": token_b},
                       follow_redirects=True)
-        self.assertEqual(self.db("SELECT COUNT(*) FROM notes WHERE id=?", (note_id,))[0][0], 1)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM notes WHERE id=%s", (note_id,))[0][0], 1)
 
         # الترقية إلى قراءة وكتابة تسمح بالتعديل (لا بالحذف)
         token = self.csrf(self.client, "/notes")
@@ -352,7 +398,7 @@ class IronMemoryTestCase(unittest.TestCase):
             "id": str(note_id), "title": "معدلة من B", "content": "جديد",
             "category": "عام", "csrf_token": token_b,
         }, follow_redirects=True)
-        self.assertEqual(self.db("SELECT title FROM notes WHERE id=?", (note_id,))[0][0],
+        self.assertEqual(self.db("SELECT title FROM notes WHERE id=%s", (note_id,))[0][0],
                          "معدلة من B")
 
     # --- اللغات ---
@@ -366,7 +412,7 @@ class IronMemoryTestCase(unittest.TestCase):
         home = self.client.get("/").get_data(as_text=True)
         self.assertIn("مهام اليوم", home)
         # والتذييل يعلن صراحة أن التخزين محلي في هذه البيئة
-        self.assertIn("التخزين الحالي: محلي", home)
+        self.assertIn("التخزين الحالي: قاعدة بيانات PostgreSQL", home)
         token = self.csrf(self.client, "/")
         resp = self.client.post("/tasks", data={"text": "محاولة كتابة", "csrf_token": token})
         self.assertEqual(resp.status_code, 302)
@@ -411,17 +457,12 @@ class IronMemoryTestCase(unittest.TestCase):
         # صفحة المزامنة الخارجية حُذفت نهائياً
         self.assertEqual(self.client.get("/sync").status_code, 404)
         # مستخدم آخر بملاحظة سرية: لا تظهر أبداً في تصدير المختبر
-        conn = sqlite3.connect(self.db_path)
-        try:
-            cur = conn.execute(
-                "INSERT INTO users (username, email, phone, password_hash) "
-                "VALUES ('خارجي', 'other@test.local', '0660000000', 'x')")
-            conn.execute(
-                "INSERT INTO notes (user_id, title, content) VALUES (?,?,?)",
-                (cur.lastrowid, "سر المستخدم الآخر", "لا يجب أن يظهر"))
-            conn.commit()
-        finally:
-            conn.close()
+        other_id = self.exec_sql_returning_id(
+            "INSERT INTO users (username, email, phone, password_hash) "
+            "VALUES ('خارجي', 'other@test.local', '0660000000', 'x')")
+        self.exec_sql(
+            "INSERT INTO notes (user_id, title, content) VALUES (%s,%s,%s)",
+            (other_id, "سر المستخدم الآخر", "لا يجب أن يظهر"))
         export = self.client.get("/sync/export").get_data(as_text=True)
         self.assertIn("ملاحظة المختبر الخاصة", export)
         self.assertNotIn("سر المستخدم الآخر", export)
@@ -456,8 +497,9 @@ class IronMemoryTestCase(unittest.TestCase):
             self.assertIn("CREATE TABLE IF NOT EXISTS " + table, ddl)
         self.assertNotIn("google_sub", ddl)
         self.assertNotIn("AUTOINCREMENT", ddl)
+        self.assertNotIn("sqlite", ddl.lower())  # لا أثر لأي تخزين محلي
         self.assertIn("DROP TABLE IF EXISTS sync_settings", ddl)
-        # تواريخ PostgreSQL تتحول لنصوص ISO كصفوف SQLite (JSON آمنة)
+        # تواريخ PostgreSQL تتحول لنصوص ISO (JSON آمنة)
         from datetime import datetime as _dt
         self.assertEqual(_pg_value(_dt(2026, 1, 2, 3, 4, 5)), "2026-01-02T03:04:05")
         self.assertEqual(_pg_value("نص"), "نص")
@@ -481,7 +523,7 @@ class IronMemoryTestCase(unittest.TestCase):
         resp = self.client.get("/api/v1/health")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.get_json()["status"], "ok")
-        self.assertEqual(resp.get_json()["storage"], "sqlite-local")
+        self.assertEqual(resp.get_json()["storage"], "postgresql")
         self.assertEqual(self.client.get("/api/v1/data").status_code, 401)
 
     def test_404_page(self):
@@ -529,11 +571,14 @@ class IronMemoryTestCase(unittest.TestCase):
             "category": "gym", "csrf_token": token,
         }, follow_redirects=True)
         dump = self.client.get("/sync/sql-dump").get_data(as_text=True)
-        self.assertIn("CREATE TABLE notes (", dump)
+        self.assertIn("CREATE TABLE IF NOT EXISTS notes (", dump)
         self.assertIn("INSERT INTO notes", dump)
+        # صفوف المستخدم بلا عمود كلمة المرور إطلاقاً
+        self.assertIn("INSERT INTO users (id, username, email, phone, api_token, created_at)", dump)
         self.assertNotIn("$scrypt$", dump)                            # لا تسريب لكلمات المرور
-        sql_schema = self.client.get("/sync/schema/schema.sql").get_data(as_text=True)
+        sql_schema = self.client.get("/sync/schema/schema.supabase.sql").get_data(as_text=True)
         self.assertIn("CREATE TABLE IF NOT EXISTS note_shares", sql_schema)
+        self.assertEqual(self.client.get("/sync/schema/schema.sql").status_code, 404)
         mongo = self.client.get("/sync/schema/schema.mongodb.js").get_data(as_text=True)
         self.assertIn('db.createCollection("notes"', mongo)
         self.assertEqual(self.client.get("/sync/schema/evil.txt").status_code, 404)
@@ -663,7 +708,7 @@ class IronMemoryTestCase(unittest.TestCase):
             "id": str(note_id), "title": "عدّلها المستلم", "content": "جديد",
             "category": "gym", "pinned": "1", "csrf_token": token_b,
         }, follow_redirects=True)
-        row = self.db("SELECT title, pinned FROM notes WHERE id=?", (note_id,))[0]
+        row = self.db("SELECT title, pinned FROM notes WHERE id=%s", (note_id,))[0]
         self.assertEqual(row[0], "عدّلها المستلم")
         self.assertEqual(row[1], 0)
 
@@ -674,7 +719,7 @@ class IronMemoryTestCase(unittest.TestCase):
             "category": "gym", "pinned": "1", "csrf_token": token,
         }, follow_redirects=True)
         self.assertEqual(self.db(
-            "SELECT pinned FROM notes WHERE id=?", (note_id,))[0][0], 1)
+            "SELECT pinned FROM notes WHERE id=%s", (note_id,))[0][0], 1)
 
     # --- رسائل التسجيل المحدّدة: إيميل/هاتف/اسم مستخدم مستعمل ---
     def test_register_specific_duplicate_messages(self):
@@ -715,36 +760,21 @@ class IronMemoryTestCase(unittest.TestCase):
             "SELECT COUNT(*) FROM users WHERE username='newuser1'")[0][0], 0)
 
 
-    def test_storage_validation_and_backend_detection(self):
-        from database import storage_backend, validate_storage_settings
-        # بلا أي إعداد Supabase: SQLite محلي صريح — مسموح ومعلَن عنه
-        validate_storage_settings("", "", "")
-        self.assertEqual(storage_backend(""), "sqlite-local")
-        # مع رابط قاعدة حقيقي: Supabase/PostgreSQL (بوجود المفتاح أو دونه)
-        validate_storage_settings("postgresql://u:p@h:6543/db",
-                                  "https://x.supabase.co", "sb_publishable_x")
-        self.assertEqual(storage_backend("postgresql://u:p@h/db"),
-                         "supabase-postgresql")
-        self.assertEqual(storage_backend("postgres://u:p@h/db"),
-                         "supabase-postgresql")
-        # «نية» Supabase دون رابط قاعدة: مرفوض صراحة بدل التخزين
-        # المحلي الصامت الذي يوهم أن البيانات على Supabase
+    def test_storage_requires_postgres_url(self):
+        # التخزين الوحيد PostgreSQL: رابط صحيح يمر، وأي شيء آخر مرفوض
+        from database import validate_storage_settings
+        validate_storage_settings("postgresql://u:p@h:6543/db")
+        validate_storage_settings("postgres://u:p@h/db")
+        for bad in ("", "sqlite:///data.db", "mysql://u:p@h/db"):
+            with self.assertRaises(RuntimeError):
+                validate_storage_settings(bad)
+        # وبدون رابط يرفض مصنع التطبيق البدء أصلاً (لا سقوط محلي أبداً)
         with self.assertRaises(RuntimeError):
-            validate_storage_settings("", "https://x.supabase.co",
-                                      "sb_publishable_x")
-        with self.assertRaises(RuntimeError):
-            validate_storage_settings("", "", "sb_publishable_x")
-        with self.assertRaises(RuntimeError):
-            create_app({
-                "TESTING": True, "DATABASE": self.db_path + "-bad",
-                "DATABASE_URL": "", "SUPABASE_URL": "https://x.supabase.co",
-                "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_x",
-            })
-        # /api/v1/health يعلن التخزين الفعلي ووضع التجربة
+            create_app({"TESTING": True, "DATABASE_URL": ""})
+        # /api/v1/health يعلن التخزين الوحيد: postgresql
         health = self.client.get("/api/v1/health").get_json()
-        self.assertEqual(health["storage"], "sqlite-local")
+        self.assertEqual(health["storage"], "postgresql")
         self.assertTrue(health["demo_mode"])
-
 
 if __name__ == "__main__":
     unittest.main()

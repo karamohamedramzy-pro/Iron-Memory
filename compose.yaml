@@ -6,14 +6,12 @@
       - "5001:5000"
     environment:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
-      IRON_MEMORY_DB: /data/data.db
+      IRON_MEMORY_DATABASE_URL: ${IRON_MEMORY_DATABASE_URL:?IRON_MEMORY_DATABASE_URL is required}
       SESSION_COOKIE_SECURE: "false"
     volumes:
-      - iron_memory_v2_data:/data
       - iron_memory_v2_uploads:/app/static/uploads
     restart: unless-stopped
 
 volumes:
-  iron_memory_v2_data:
   iron_memory_v2_uploads:
 

@@ -162,8 +162,6 @@
   "latest_note_title": "Dernière note",
   "latest_notes_title": "Dernières Notes (Épinglées d'Abord)",
   "latest_transactions": "Dernières transactions",
-  "local_db_steps": "Votre base locale est un fichier SQLite nommé data.db à côté de app.py sur cet appareil. Ouvrez-le avec DB Browser for SQLite, ou depuis le terminal : sqlite3 data.db. Le plus simple : téléchargez le dump SQL ci-dessus et ouvrez-le dans n'importe quel gestionnaire de bases.",
-  "local_db_title": "Accéder à votre Base Locale Actuelle",
   "login_btn": "Connexion",
   "login_subtitle": "Connectez-vous pour accéder à vos notes, finances et rappels.",
   "logout": "Se déconnecter",
@@ -254,7 +252,6 @@
   "shared_with_me": "Partagée avec moi",
   "sidebar_menu": "Menu des services",
   "sound_hint": "Cliquez pour le Son",
-  "sql_dump_desc": "Un fichier .sql avec le schéma de votre base locale actuelle et toutes vos données (mots de passe exclus) : importez-le dans SQLite, PHPMyAdmin ou toute base compatible.",
   "stale_tasks_warning": "Attention : ces tâches ne sont pas celles d'aujourd'hui et seront définitivement supprimées. Copiez-les maintenant avant la suppression finale si vous voulez les conserver.",
   "status_label": "État",
   "support_amount_label": "Combien de dollars voulez-vous payer pour soutenir le projet ? ($)",
@@ -292,6 +289,5 @@
   "view_notes": "Voir et modifier les notes",
   "write_actions": "Vous pouvez modifier — suppression et partage réservés au propriétaire",
   "your_full_name": "Nom complet",
-  "storage_local": "Stockage actuel : local sur ce serveur (SQLite) — essai uniquement, vos données ne sont pas sur Supabase",
-  "storage_supabase": "Stockage actuel : base de données Supabase (PostgreSQL)"
+  "storage_supabase": "Stockage actuel : base de données PostgreSQL (Supabase)"
 }

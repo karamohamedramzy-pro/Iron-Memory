@@ -35,14 +35,14 @@ def sync_sql_dump():
     dump = sync_service.generate_sql_dump(session["user_id"])
     buf = io.BytesIO(dump.encode("utf-8"))
     return send_file(buf, mimetype="application/sql", as_attachment=True,
-                     download_name="iron_memory_local.sql")
+                     download_name="iron_memory_dump.sql")
 
 
 @bp.route("/sync/schema/<name>")
 @login_required
 def sync_schema(name):
     """تحميل ملفات مخطط قاعدة البيانات الجاهزة (SQL / MongoDB) من جذر المشروع."""
-    allowed = {"schema.sql", "schema.mongodb.js"}
+    allowed = {"schema.supabase.sql", "schema.mongodb.js"}
     if name not in allowed:
         abort(404)
     base_dir = os.path.dirname(os.path.abspath(__file__))

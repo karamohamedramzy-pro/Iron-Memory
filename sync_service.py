@@ -8,7 +8,7 @@
 
 from datetime import datetime
 
-from database import get_db, is_postgres
+from database import PG_SCHEMA, get_db
 
 
 def collect_user_data(user_id):
@@ -44,34 +44,30 @@ def collect_user_data(user_id):
 def _sql_literal(value):
     if value is None:
         return "NULL"
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
     if isinstance(value, (int, float)):
         return repr(value)
     return "'" + str(value).replace("'", "''") + "'"
 
 
 def generate_sql_dump(user_id):
-    """توليد ملف .sql كامل: مخطط الجداول + صفوف بيانات مستخدم واحد.
-    عمود كلمة المرور (password_hash) يُستبعد دائماً لأسباب أمنية."""
-    if is_postgres():
-        return ("-- Iron Memory (PostgreSQL / Supabase)\n"
-                "-- ملاحظة: نسخة SQL التلقائية خاصة بقاعدة SQLite المحلية.\n"
-                "-- لتصدير بياناتك على PostgreSQL استعمل لوحة Supabase "
-                "(Table Editor / SQL Editor).\n")
+    """توليد ملف .sql كامل: مخطط PostgreSQL + صفوف بيانات مستخدم واحد.
+    عمود كلمة المرور (password_hash) يُستبعد دائماً من صفوف INSERT
+    لأسباب أمنية (يبقى تعريف العمود في قسم المخطط وحده)."""
     conn = get_db()
     try:
         lines = [
-            "-- Iron Memory - نسخة SQL من القاعدة المحلية",
+            "-- Iron Memory - نسخة SQL من قاعدة PostgreSQL (بيانات مستخدم واحد)",
             "-- تم الإنشاء: " + datetime.now().isoformat(timespec="seconds"),
-            "-- ملاحظة: أُستبعدت كلمة المرور (password_hash) لأسباب أمنية.",
-            "PRAGMA foreign_keys=OFF;",
-            "BEGIN TRANSACTION;",
+            "-- ملاحظة: أُستبعدت كلمة المرور (password_hash) من صفوف البيانات أمنياً.",
+            "BEGIN;",
             "",
         ]
-        for row in conn.execute(
-                "SELECT sql FROM sqlite_master WHERE type='table' "
-                "AND name NOT LIKE 'sqlite_%' ORDER BY name"):
-            if row[0]:
-                lines.append(row[0] + ";")
+        for statement in PG_SCHEMA:
+            if statement.lstrip().upper().startswith("DROP"):
+                continue  # جملة تنظيف الترحيل لا تنتمي لنسخة التصدير
+            lines.append(statement.rstrip(";") + ";")
         lines.append("")
         tables = [
             ("users", ["id", "username", "email", "phone", "api_token", "created_at"],
@@ -85,6 +81,10 @@ def generate_sql_dump(user_id):
             ("events", ["id", "user_id", "title", "description", "event_date",
                         "category", "remind_before", "created_at"], "user_id=?"),
             ("tasks", ["id", "user_id", "task_date", "text", "done", "created_at"],
+             "user_id=?"),
+            ("display_media", ["id", "user_id", "kind", "filename", "original_name",
+                               "sort_order", "created_at"], "user_id=?"),
+            ("display_settings", ["user_id", "mode", "active_video_id", "updated_at"],
              "user_id=?"),
         ]
         for table, cols, where in tables:

@@ -162,8 +162,6 @@
   "latest_note_title": "Latest Note",
   "latest_notes_title": "Latest Notes (Pinned First)",
   "latest_transactions": "Latest Transactions",
-  "local_db_steps": "Your local database is a SQLite file named data.db next to app.py on this device. Open it with DB Browser for SQLite, or from the terminal: sqlite3 data.db. The easiest way: download the SQL dump above and open it in any database manager.",
-  "local_db_title": "Accessing Your Current Local Database",
   "login_btn": "Login",
   "login_subtitle": "Sign in to access your notes, finances and reminders.",
   "logout": "Logout",
@@ -254,7 +252,6 @@
   "shared_with_me": "Shared with Me",
   "sidebar_menu": "Services Menu",
   "sound_hint": "Click for Sound",
-  "sql_dump_desc": "A .sql file with your current local database schema and all your data (passwords excluded): import it into SQLite, PHPMyAdmin or any compatible database.",
   "stale_tasks_warning": "Warning: These tasks are not today's tasks and will be permanently deleted. Copy them now before final deletion if you want to keep them.",
   "status_label": "Status",
   "support_amount_label": "How many dollars do you want to pay to support the project? ($)",
@@ -292,6 +289,5 @@
   "view_notes": "View and edit notes",
   "write_actions": "You can edit — deletion and sharing are for the owner only",
   "your_full_name": "Full name",
-  "storage_local": "Current storage: local on this server (SQLite) — trial only, your data is NOT on Supabase",
-  "storage_supabase": "Current storage: Supabase database (PostgreSQL)"
+  "storage_supabase": "Current storage: PostgreSQL database (Supabase)"
 }

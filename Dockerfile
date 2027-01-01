@@ -2,11 +2,10 @@
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV IRON_MEMORY_DB=/data/data.db
 
 WORKDIR /app
 
-RUN mkdir -p /data /app/static/uploads
+RUN mkdir -p /app/static/uploads
 
 COPY requirements.txt .
 
