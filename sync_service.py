@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime
 
-from database import get_db
+from database import get_db, is_postgres
 
 
 def collect_user_data(user_id):
@@ -239,6 +239,11 @@ def _sql_literal(value):
 def generate_sql_dump(user_id):
     """توليد ملف .sql كامل: مخطط الجداول + صفوف بيانات مستخدم واحد.
     عمود كلمة المرور (password_hash) يُستبعد دائماً لأسباب أمنية."""
+    if is_postgres():
+        return ("-- Iron Memory (PostgreSQL / Supabase)\n"
+                "-- ملاحظة: نسخة SQL التلقائية خاصة بقاعدة SQLite المحلية.\n"
+                "-- لتصدير بياناتك على PostgreSQL استعمل لوحة Supabase "
+                "(Table Editor / SQL Editor).\n")
     conn = get_db()
     try:
         lines = [

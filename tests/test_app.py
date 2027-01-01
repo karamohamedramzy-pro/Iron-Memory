@@ -325,6 +325,66 @@ class IronMemoryTestCase(unittest.TestCase):
                          "معدلة من B")
 
     # --- اللغات ---
+    def test_demo_mode_virtual_readonly(self):
+        # حذف مستخدم demo المزروع: الدخول الوهمي يبقى للاطلاع فقط دون أي صف
+        conn = sqlite3.connect(self.db_path)
+        try:
+            conn.execute("DELETE FROM users WHERE username='demo'")
+            conn.commit()
+        finally:
+            conn.close()
+        login_resp = self.login(self.client, "demo", "123456")
+        # رسالة الوضع التجريبي تظهر في رد الدخول (بعد التوجيه للرئيسية)
+        self.assertIn("وضع التجربة", login_resp.get_data(as_text=True))
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn("مهام اليوم", home)
+        token = self.csrf(self.client, "/")
+        resp = self.client.post("/tasks", data={"text": "محاولة كتابة", "csrf_token": token})
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/register", resp.headers["Location"])
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tasks")[0][0], 0)
+        resp = self.client.post("/notes/save", data={
+            "title": "محاولة", "content": "محاولة", "category": "other",
+            "csrf_token": token})
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/register", resp.headers["Location"])
+        # القراءة مسموحة بالكامل
+        self.assertEqual(self.client.get("/notes").status_code, 200)
+
+    def test_google_oauth_button_and_redirect(self):
+        # دون إعدادات Google: لا زر، والمسار يعود لصفحة الدخول بأدب
+        login = self.client.get("/login").get_data(as_text=True)
+        self.assertNotIn("/auth/google", login)
+        resp = self.client.get("/auth/google")
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/login", resp.headers["Location"])
+        # مع إعدادات مفعَّلة: الزر ظاهر والتحويل إلى Google بمعرّف العميل وحالة CSRF
+        self.app.config["GOOGLE_CLIENT_ID"] = "test-client-id"
+        self.app.config["GOOGLE_CLIENT_SECRET"] = "test-secret"
+        login = self.client.get("/login").get_data(as_text=True)
+        self.assertIn("/auth/google", login)
+        resp = self.client.get("/auth/google")
+        self.assertEqual(resp.status_code, 302)
+        loc = resp.headers["Location"]
+        self.assertTrue(loc.startswith("https://accounts.google.com/"))
+        self.assertIn("client_id=test-client-id", loc)
+        self.assertIn("state=", loc)
+
+    def test_postgres_sql_translation(self):
+        from database import _pg_convert, _pg_prepare
+        self.assertEqual(
+            _pg_convert("SELECT * FROM users WHERE id=? AND username=?"),
+            "SELECT * FROM users WHERE id=%s AND username=%s")
+        sql, wants = _pg_prepare("INSERT INTO users (username) VALUES (?)")
+        self.assertTrue(wants)
+        self.assertIn("RETURNING id", sql)
+        sql, wants = _pg_prepare("INSERT INTO sync_settings (user_id) VALUES (?)")
+        self.assertFalse(wants)
+        sql, wants = _pg_prepare(
+            "INSERT OR IGNORE INTO display_settings (user_id, mode) VALUES (?, 'images')")
+        self.assertIn("ON CONFLICT DO NOTHING", sql)
+        self.assertFalse(wants)
+
     def test_language_switch_en_fr(self):
         resp = self.client.get("/set-language/en?next=/login", follow_redirects=True)
         body = resp.get_data(as_text=True)

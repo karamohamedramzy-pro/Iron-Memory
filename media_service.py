@@ -37,6 +37,10 @@ def _ensure_settings(conn, user_id):
 
 
 def get_display_settings(user_id):
+    if user_id is not None and user_id < 0:
+        # مستخدم تجريبي وهمي (demo): افتراضيات عرض دون أي كتابة في القاعدة
+        return {"user_id": user_id, "mode": "images",
+                "active_video_id": None, "updated_at": None}
     conn = get_db()
     try:
         _ensure_settings(conn, user_id)

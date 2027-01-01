@@ -67,8 +67,8 @@ def get_dashboard_stats(user_id):
         stats["today_balance"] = stats["today_income"] - stats["today_expense"]
 
         upcoming = [dict(r) for r in conn.execute(
-            "SELECT * FROM events WHERE user_id=? AND date(event_date) >= date('now') "
-            "ORDER BY event_date ASC LIMIT 3", (user_id,))]
+            "SELECT * FROM events WHERE user_id=? AND event_date >= ? "
+            "ORDER BY event_date ASC LIMIT 3", (user_id, today))]
         for ev in upcoming:
             ev["days"], ev["days_label"] = days_remaining(ev["event_date"])
 

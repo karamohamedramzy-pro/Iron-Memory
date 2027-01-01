@@ -28,7 +28,7 @@ def create_app(test_config=None):
         pass
 
     # قاعدة البيانات المحلية: إنشاء الجداول والترحيل والبذر
-    init_db(app.config["DATABASE"])
+    init_db(app.config.get("DATABASE"), app.config.get("DATABASE_URL"))
 
     # الترجمة واللغة
     register_i18n(app)

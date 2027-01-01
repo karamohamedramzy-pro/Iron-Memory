@@ -1,14 +1,21 @@
-# إعداد النشر على Render - الذاكرة الحديدية (Iron Memory)
-# يُنشر فرع arena-iron-memory تلقائياً من GitHub عند كل Push
+# مخطط Render Blueprint (اختياري): يُنشئ خدمة الويب من هذا الفرع (deploy).
+# القيم ذات sync: false تطلب إدخالها يدوياً في لوحة Render ولا تُحفظ هنا أبداً.
 services:
   - type: web
     name: iron-memory
     runtime: python
-    branch: arena-iron-memory
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120
-    plan: free
-    healthCheckPath: /api/v1/health
+    startCommand: gunicorn --bind 0.0.0.0:$PORT app:app --workers 1 --threads 2 --timeout 120
     envVars:
       - key: SECRET_KEY
         generateValue: true
+      - key: IRON_MEMORY_DATABASE_URL
+        sync: false
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: IRON_MEMORY_DEMO_MODE
+        value: "1"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

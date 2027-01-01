@@ -3,6 +3,7 @@
 هذه هي الطبقة الوحيدة التي تعرف تفاصيل التخزين؛ بقية الوحدات تستعملها عبر دوالها."""
 
 import os
+import re
 import secrets
 import sqlite3
 from datetime import date, timedelta
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
     phone         TEXT,
     password_hash TEXT NOT NULL,
     api_token     TEXT,
+    google_sub    TEXT,
     created_at    TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -118,8 +120,125 @@ def resolve_db_path(db_path=None):
     return DEFAULT_DATABASE
 
 
-def get_db(db_path=None):
-    """فتح اتصال بقاعدة البيانات مع صفوف على شكل قواميس."""
+def _pg_url(db_url=None):
+    """رابط PostgreSQL/Supabase من المعامل الصريح أو الإعدادات أو البيئة."""
+    if db_url:
+        return db_url
+    if has_app_context():
+        url = current_app.config.get("DATABASE_URL", "")
+        if url:
+            return url
+    return (os.environ.get("IRON_MEMORY_DATABASE_URL")
+            or os.environ.get("DATABASE_URL") or "")
+
+
+def is_postgres(db_url=None):
+    return _pg_url(db_url).startswith(("postgres://", "postgresql://"))
+
+
+class PgRow(dict):
+    """صف PostgreSQL يدعم الوصول بالاسم وبالترتيب الرقمي مثل sqlite3.Row."""
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
+_TABLES_WITH_ID = {"users", "notes", "note_shares", "transactions",
+                   "events", "display_media", "tasks"}
+
+
+def _pg_convert(sql):
+    """ترجمة عناصر الاستفهام ? في SQL التطبيق إلى %s الخاصة بـ psycopg2."""
+    return sql.replace("?", "%s")
+
+
+def _pg_prepare(sql):
+    """تكييف جملة تطبيق واحدة مع PostgreSQL؛ يعيد (الجملة، هل نعيد id)."""
+    s = sql.strip().rstrip(";")
+    if s.upper().startswith("INSERT OR IGNORE"):
+        s = "INSERT" + s[len("INSERT OR IGNORE"):]
+        s = s + " ON CONFLICT DO NOTHING"
+    wants_id = False
+    m = re.match(r"(?is)INSERT\s+INTO\s+(\w+)", s)
+    if (m and m.group(1).lower() in _TABLES_WITH_ID
+            and "RETURNING" not in s.upper() and "ON CONFLICT" not in s.upper()):
+        s = s + " RETURNING id"
+        wants_id = True
+    return s, wants_id
+
+
+class _PgResult:
+    """غلاف نتيجة psycopg2 بواجهة sqlite3.Cursor نفسها (lastrowid/fetch*)."""
+
+    def __init__(self, cur, first=None, has_first=False):
+        self._cur = cur
+        self._first = first
+        self._has_first = has_first
+        self.lastrowid = first.get("id") if has_first and first else None
+
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
+    def fetchone(self):
+        if self._has_first:
+            self._has_first = False
+            return self._first
+        row = self._cur.fetchone()
+        return PgRow(row) if row is not None else None
+
+    def fetchall(self):
+        rows = [PgRow(r) for r in self._cur.fetchall()]
+        if self._has_first and self._first is not None:
+            rows = [self._first] + rows
+            self._has_first = False
+        return rows
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class _PgConnection:
+    """اتصال Supabase/PostgreSQL يترجم SQL التطبيق (SQLite) تلقائياً."""
+
+    def __init__(self, url):
+        import psycopg2
+        self._conn = psycopg2.connect(url)
+
+    def execute(self, sql, params=()):
+        import psycopg2.extras
+        cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        prepared, wants_id = _pg_prepare(sql)
+        cur.execute(_pg_convert(prepared), tuple(params) if params else None)
+        if wants_id:
+            first = cur.fetchone()
+            return _PgResult(cur, PgRow(first) if first else None, True)
+        return _PgResult(cur)
+
+    def executemany(self, sql, seq_params):
+        import psycopg2.extras
+        cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        prepared, _ = _pg_prepare(sql)
+        cur.executemany(_pg_convert(prepared), list(seq_params))
+        return _PgResult(cur)
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+
+def get_db(db_path=None, db_url=None):
+    """فتح اتصال: PostgreSQL/Supabase عند ضبط DATABASE_URL، وإلا SQLite المحلية."""
+    url = _pg_url(db_url)
+    if url.startswith(("postgres://", "postgresql://")):
+        return _PgConnection(url)
     conn = sqlite3.connect(resolve_db_path(db_path))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -131,6 +250,15 @@ def _migrate(conn):
     cols = [r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
     if "phone" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN phone TEXT")
+    if "google_sub" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+    try:
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub "
+            "ON users(google_sub) WHERE google_sub IS NOT NULL"
+        )
+    except sqlite3.Error:
+        pass
     try:
         conn.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone "
@@ -186,8 +314,19 @@ def _seed_demo(conn):
     conn.execute("INSERT INTO sync_settings (user_id) VALUES (?)", (uid,))
 
 
-def init_db(db_path=None):
-    """إنشاء الجداول والترحيل والبذر. آمنة للتكرار عند كل بدء تشغيل."""
+def init_db(db_path=None, db_url=None):
+    """إنشاء الجداول والترحيل والبذر (SQLite). آمنة للتكرار عند كل بدء تشغيل.
+
+    في وضع PostgreSQL/Supabase لا تُنشأ الجداول من الكود: تُدار من Supabase
+    SQL Editor (schema.supabase.sql) ولا يُبذَر أي مستخدم — وهنا نكتفي بفحص
+    الاتصال فقط."""
+    if is_postgres(db_url):
+        conn = get_db(db_path, db_url)
+        try:
+            conn.execute("SELECT 1 AS ok").fetchone()
+        finally:
+            conn.close()
+        return
     conn = get_db(db_path)
     try:
         conn.executescript(SCHEMA)
